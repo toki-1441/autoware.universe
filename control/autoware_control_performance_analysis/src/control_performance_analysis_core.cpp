@@ -18,6 +18,8 @@
 #include "autoware_utils/geometry/geometry.hpp"
 #include "autoware_utils/geometry/pose_deviation.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
+
 #include <algorithm>
 #include <limits>
 #include <memory>
@@ -198,7 +200,9 @@ bool ControlPerformanceAnalysisCore::calculateErrorVars()
   const double current_steering_val = current_vec_steering_msg_ptr_->steering_tire_angle;
   error_vars.error.control_effort_energy = contR * steering_cmd * steering_cmd;  // u*R*u';
 
-  const double heading_velocity_error = (Vx * tan(current_steering_val)) / p_.wheelbase_ -
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{p_.wheelbase_};
+  const double heading_velocity_error = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+                                          kinematics_params, Vx, current_steering_val) -
                                         *this->interpolated_velocity_ptr_ * curvature_est;
 
   const double lateral_acceleration_error =
@@ -262,6 +266,7 @@ bool ControlPerformanceAnalysisCore::calculateErrorVars()
 
 bool ControlPerformanceAnalysisCore::calculateDrivingVars()
 {
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{p_.wheelbase_};
   if (!odom_history_ptr_->empty()) {
     const uint odom_size = odom_history_ptr_->size();
 
@@ -279,8 +284,9 @@ bool ControlPerformanceAnalysisCore::calculateDrivingVars()
       driving_status_vars.lateral_acceleration.header.set__stamp(
         odom_history_ptr_->at(odom_size - 1).header.stamp);
       driving_status_vars.lateral_acceleration.data =
-        odom_history_ptr_->at(odom_size - 1).twist.twist.linear.x *
-        tan(current_vec_steering_msg_ptr_->steering_tire_angle) / p_.wheelbase_;
+        autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+          kinematics_params, odom_history_ptr_->at(odom_size - 1).twist.twist.linear.x,
+          current_vec_steering_msg_ptr_->steering_tire_angle);
 
       if (odom_history_ptr_->size() >= p_.odom_interval_ + 2) {
         // Calculate longitudinal acceleration
@@ -350,8 +356,9 @@ bool ControlPerformanceAnalysisCore::calculateDrivingVars()
     } else if (last_steering_report.stamp != current_vec_steering_msg_ptr_->stamp) {
       driving_status_vars.lateral_acceleration.header.stamp = current_vec_steering_msg_ptr_->stamp;
       driving_status_vars.lateral_acceleration.data =
-        odom_history_ptr_->at(odom_size - 1).twist.twist.linear.x *
-        tan(current_vec_steering_msg_ptr_->steering_tire_angle) / p_.wheelbase_;
+        autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+          kinematics_params, odom_history_ptr_->at(odom_size - 1).twist.twist.linear.x,
+          current_vec_steering_msg_ptr_->steering_tire_angle);
       last_steering_report.stamp = current_vec_steering_msg_ptr_->stamp;
     }
     return true;
@@ -398,7 +405,9 @@ std::pair<bool, Pose> ControlPerformanceAnalysisCore::calculateClosestPose()
   const auto interp_point =
     autoware::motion_utils::calcInterpolatedPoint(*current_trajectory_ptr_, *current_vec_pose_ptr_);
 
-  const double interp_steering_angle = std::atan(p_.wheelbase_ * estimateCurvature());
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{p_.wheelbase_};
+  const double interp_steering_angle = autoware::vehicle_kinematics::steer_angle_from_curvature(
+    kinematics_params, estimateCurvature());
 
   setInterpolatedVars(
     interp_point.pose, interp_point.longitudinal_velocity_mps, interp_point.acceleration_mps2,
