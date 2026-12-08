@@ -20,6 +20,8 @@
 #include "autoware_utils/geometry/geometry.hpp"
 #include "autoware_utils/math/normalization.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
+
 #include <algorithm>
 #include <iostream>
 #include <limits>
@@ -464,6 +466,7 @@ MPCTrajectory convertToMPCTrajectory(const Trajectory & input, const bool use_te
 Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double wheelbase)
 {
   Trajectory output;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
   TrajectoryPoint p;
   for (size_t i = 0; i < input.size(); ++i) {
     p.pose.position.x = input.x.at(i);
@@ -475,7 +478,9 @@ Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double
     p.time_from_start =
       rclcpp::Duration::from_seconds(input.relative_time.at(i) - input.relative_time.front());
     if (wheelbase != 0.0) {
-      p.front_wheel_angle_rad = static_cast<float>(std::atan(input.smooth_k.at(i) * wheelbase));
+      p.front_wheel_angle_rad =
+        static_cast<float>(autoware::vehicle_kinematics::steer_angle_from_curvature(
+          kinematics_params, input.smooth_k.at(i)));
     }
     output.points.push_back(p);
     if (output.points.size() == output.points.max_size()) {

@@ -21,6 +21,8 @@
 #include "autoware_utils/math/unit_conversion.hpp"
 #include "rclcpp/rclcpp.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
+
 #include <fmt/format.h>
 
 #include <algorithm>
@@ -313,11 +315,17 @@ Float32MultiArrayStamped MPC::generateDiagData(
   // prepare diagnostic message
   const double nearest_k = reference_trajectory.k.at(mpc_data.nearest_idx);
   const double nearest_smooth_k = reference_trajectory.smooth_k.at(mpc_data.nearest_idx);
-  const double wb = m_vehicle_model_ptr->getWheelbase();
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{
+    m_vehicle_model_ptr->getWheelbase()};
+  const double raw_reference_steering_angle_rad =
+    autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, nearest_smooth_k);
   const double current_velocity = current_kinematics.twist.twist.linear.x;
-  const double wz_predicted = current_velocity * std::tan(mpc_data.predicted_steer) / wb;
-  const double wz_measured = current_velocity * std::tan(mpc_data.steer) / wb;
-  const double wz_command = current_velocity * std::tan(ctrl_cmd.steering_tire_angle) / wb;
+  const double wz_predicted = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+    kinematics_params, current_velocity, mpc_data.predicted_steer);
+  const double wz_measured = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+    kinematics_params, current_velocity, mpc_data.steer);
+  const double wz_command = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+    kinematics_params, current_velocity, ctrl_cmd.steering_tire_angle);
   const int iteration_num = m_qpsolver_ptr->getTakenIter();
   const double runtime = m_qpsolver_ptr->getRunTime();
   const double objective_value = m_qpsolver_ptr->getObjVal();
@@ -329,7 +337,7 @@ Float32MultiArrayStamped MPC::generateDiagData(
   append_diag(ctrl_cmd.steering_tire_angle);      // [0] final steering command (MPC + LPF)
   append_diag(Uex(0));                            // [1] mpc calculation result
   append_diag(mpc_matrix.Uref_ex(0));             // [2] feed-forward steering value
-  append_diag(std::atan(nearest_smooth_k * wb));  // [3] feed-forward steering value raw
+  append_diag(raw_reference_steering_angle_rad);  // [3] feed-forward steering value raw
   append_diag(mpc_data.steer);                    // [4] current steering angle
   append_diag(mpc_data.lateral_err);              // [5] lateral error
   append_diag(tf2::getYaw(current_kinematics.pose.pose.orientation));  // [6] current_pose yaw
