@@ -14,6 +14,7 @@
 
 #include "autoware/trajectory_validator/filters/safety/vehicle_constraint_filter.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_kinematics.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
 #include <builtin_interfaces/msg/duration.hpp>
 
@@ -49,7 +50,8 @@ double to_speed(const TrajectoryPoint & point)
  */
 double to_steering_angle(
   const TrajectoryPoint & prev_point, const TrajectoryPoint & curr_point,
-  const TrajectoryPoint & next_point, const VehicleInfo & vehicle_info)
+  const TrajectoryPoint & next_point,
+  const autoware::vehicle_kinematics::AckermannParams & kinematics_params)
 {
   const auto & prev_p = prev_point.pose.position;
   const auto & curr_p = curr_point.pose.position;
@@ -57,7 +59,7 @@ double to_steering_angle(
 
   try {
     const double curvature = autoware_utils_geometry::calc_curvature(prev_p, curr_p, next_p);
-    return std::atan(vehicle_info.wheel_base_m * curvature);
+    return autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, curvature);
   } catch (...) {
     return 0.0;  // throw exception if three points are too close
   }
@@ -74,9 +76,10 @@ std::vector<std::optional<double>> to_steering_angles(
     return steering_angles;
   }
 
+  const auto kinematics_params = autoware::vehicle_kinematics::from_vehicle_info(vehicle_info);
   for (size_t i = 1; i + 1 < traj_points.size(); ++i) {
     steering_angles[i] =
-      to_steering_angle(traj_points[i - 1], traj_points[i], traj_points[i + 1], vehicle_info);
+      to_steering_angle(traj_points[i - 1], traj_points[i], traj_points[i + 1], kinematics_params);
   }
 
   if (smoothing_window_size < 1) {
