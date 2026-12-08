@@ -15,6 +15,7 @@
 #include "autoware/deprecated/boundary_departure_checker/footprint_generator/steering.hpp"
 
 #include <autoware/interpolation/linear_interpolation.hpp>
+#include <autoware/vehicle_info_utils/vehicle_kinematics.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info.hpp>
 #include <tf2/utils.hpp>
@@ -22,7 +23,6 @@
 #include <autoware_vehicle_msgs/msg/steering_report.hpp>
 #include <geometry_msgs/msg/pose.hpp>
 
-#include <cmath>
 #include <optional>
 #include <vector>
 
@@ -33,24 +33,17 @@ namespace
 {
 geometry_msgs::msg::Pose update_pose_with_bicycle_model(
   const geometry_msgs::msg::Pose & pose, const double steering_angle, const double velocity,
-  const double dt, const double wheel_base)
+  const double dt, const autoware::vehicle_kinematics::AckermannParams & kinematics_params)
 {
-  const auto old_heading = tf2::getYaw(pose.orientation);
-  const double rotation_rate = velocity * std::tan(steering_angle) / wheel_base;
-
-  constexpr double epsilon = 1e-8;
+  const autoware::vehicle_kinematics::State initial{
+    {pose.position.x, pose.position.y, tf2::getYaw(pose.orientation)}, {}};
+  const auto predicted =
+    autoware::vehicle_kinematics::step(kinematics_params, initial, velocity, steering_angle, dt);
   auto updated_pose = pose;
-  if (std::abs(rotation_rate) < epsilon) {  // Case 1: straight line
-    const double distance_traveled = velocity * dt;
-    updated_pose.position.x += distance_traveled * std::cos(old_heading);
-    updated_pose.position.y += distance_traveled * std::sin(old_heading);
-  } else {  // Case 2: arc
-    const double turning_radius = velocity / rotation_rate;
-    const double new_heading = old_heading + rotation_rate * dt;
-    updated_pose.position.x += turning_radius * (std::sin(new_heading) - std::sin(old_heading));
-    updated_pose.position.y += turning_radius * (std::cos(old_heading) - std::cos(new_heading));
-    updated_pose.orientation = autoware_utils_geometry::create_quaternion_from_yaw(new_heading);
-  }
+  updated_pose.position.x = predicted.pose.x;
+  updated_pose.position.y = predicted.pose.y;
+  updated_pose.orientation =
+    autoware_utils_geometry::create_quaternion_from_yaw(predicted.pose.yaw);
   return updated_pose;
 }
 }  // anonymous namespace
@@ -97,6 +90,7 @@ Footprints SteeringFootprintGenerator::generate(
   if (!delayed_index) {
     delayed_index = 0UL;
   }
+  const auto kinematics_params = autoware::vehicle_kinematics::from_vehicle_info(info);
   auto pose = pred_traj[*delayed_index].pose;
   auto steering_angle = static_cast<double>(pred_traj[*delayed_index].front_wheel_angle_rad);
   for (auto i = *delayed_index; i + 1 < pred_traj.size(); ++i) {
@@ -106,7 +100,7 @@ Footprints SteeringFootprintGenerator::generate(
       rclcpp::Duration(curr_p.time_from_start) - rclcpp::Duration(prev_p.time_from_start);
     const auto v = (prev_p.longitudinal_velocity_mps + curr_p.longitudinal_velocity_mps) * 0.5;
     // simulate the ego vehicle motion
-    pose = update_pose_with_bicycle_model(pose, steering_angle, v, dt.seconds(), info.wheel_base_m);
+    pose = update_pose_with_bicycle_model(pose, steering_angle, v, dt.seconds(), kinematics_params);
     vehicle_footprints.push_back(
       autoware_utils_geometry::transform_vector(
         local_vehicle_footprint, autoware_utils_geometry::pose2transform(pose)));
