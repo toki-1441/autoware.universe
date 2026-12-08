@@ -38,6 +38,7 @@
   <depend>autoware_utils_math</depend>
   <depend>autoware_utils_rclcpp</depend>
   <depend>autoware_vehicle_info_utils</depend>
+  <depend>autoware_vehicle_kinematics</depend>
   <depend>generate_parameter_library</depend>
   <depend>geometry_msgs</depend>
   <depend>libexpected-dev</depend>
