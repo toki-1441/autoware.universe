@@ -14,6 +14,7 @@
 
 #include "control_command_filter.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <rclcpp/logging.hpp>
 
 #include <algorithm>
@@ -137,7 +138,9 @@ void VehicleCmdFilter::limitLateralWithLatAcc(
   double latacc = calcLatAcc(input, current_speed_);
   if (std::fabs(latacc) > lat_acc_lim_for_steer_cmd) {
     double v_sq = std::max(static_cast<double>(current_speed_ * current_speed_), 0.001);
-    double steer_lim = std::atan(lat_acc_lim_for_steer_cmd * param_.wheel_base / v_sq);
+    const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
+    double steer_lim = autoware::vehicle_kinematics::steer_angle_from_curvature(
+      kinematics_params, lat_acc_lim_for_steer_cmd / v_sq);
     input.lateral.steering_tire_angle = latacc > 0.0 ? steer_lim : -steer_lim;
     if (logger_.has_value() && clock_) {
       RCLCPP_ERROR_THROTTLE(
@@ -327,18 +330,23 @@ IsFilterActivated VehicleCmdFilter::checkIsActivated(
 double VehicleCmdFilter::calcSteerFromLatacc(const double v, const double latacc) const
 {
   const double v_sq = std::max(v * v, 0.001);
-  return std::atan(latacc * param_.wheel_base / v_sq);
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
+  return autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, latacc / v_sq);
 }
 
 double VehicleCmdFilter::calcLatAcc(const Control & cmd) const
 {
   double v = cmd.longitudinal.velocity;
-  return v * v * std::tan(cmd.lateral.steering_tire_angle) / param_.wheel_base;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
+  return autoware::vehicle_kinematics::lateral_acceleration_from_steer_angle(
+    kinematics_params, v, cmd.lateral.steering_tire_angle);
 }
 
 double VehicleCmdFilter::calcLatAcc(const Control & cmd, const double v) const
 {
-  return v * v * std::tan(cmd.lateral.steering_tire_angle) / param_.wheel_base;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
+  return autoware::vehicle_kinematics::lateral_acceleration_from_steer_angle(
+    kinematics_params, v, cmd.lateral.steering_tire_angle);
 }
 
 double VehicleCmdFilter::limitDiff(const double curr, const double prev, const double diff_lim)
