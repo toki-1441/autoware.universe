@@ -20,6 +20,7 @@
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/lanelet2_utils/nn_search.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/math/unit_conversion.hpp>
 
@@ -179,8 +180,10 @@ bool GeometricParallelParking::planPullOver(
     constexpr double start_pose_offset = 0.0;
     constexpr double min_steer_rad = 0.05;
     constexpr double steer_interval = 0.1;
+    const autoware::vehicle_kinematics::AckermannParams kinematics_params{common_params.wheel_base};
     for (double steer = max_steer_angle; steer > min_steer_rad; steer -= steer_interval) {
-      const double R_E_far = common_params.wheel_base / std::tan(steer);
+      const double R_E_far =
+        autoware::vehicle_kinematics::turning_radius_from_steer_angle(kinematics_params, steer);
       const auto start_pose = calcStartPose(
         arc_end_pose, road_lanes, start_pose_offset, R_E_far, is_forward, left_side_parking);
       if (!start_pose) {
@@ -631,7 +634,9 @@ PathPointWithLaneId GeometricParallelParking::generateArcPathPoint(
 void GeometricParallelParking::setTurningRadius(
   const BehaviorPathPlannerParameters & common_params, const double max_steer_angle)
 {
-  R_E_min_ = common_params.wheel_base / std::tan(max_steer_angle);
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{common_params.wheel_base};
+  R_E_min_ = autoware::vehicle_kinematics::turning_radius_from_steer_angle(
+    kinematics_params, max_steer_angle);
   R_Bl_min_ = std::hypot(
     R_E_min_ + common_params.wheel_tread / 2 + common_params.left_over_hang,
     common_params.wheel_base + common_params.front_overhang);
