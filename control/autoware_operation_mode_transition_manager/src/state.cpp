@@ -17,6 +17,7 @@
 #include "util.hpp"
 
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_info_utils/vehicle_kinematics.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/geometry/pose_deviation.hpp>
 
@@ -190,13 +191,14 @@ bool AutonomousMode::hasDangerAcceleration(
 std::pair<bool, bool> AutonomousMode::hasDangerLateralAcceleration(
   const Odometry & kinematics, const Control & control_cmd)
 {
-  const auto wheelbase = vehicle_info_.wheel_base_m;
+  const auto kinematics_params = autoware::vehicle_kinematics::from_vehicle_info(vehicle_info_);
   const auto curr_vx = kinematics.twist.twist.linear.x;
   const auto curr_wz = kinematics.twist.twist.angular.z;
 
   // Calculate angular velocity from kinematics model.
   // Use current_vx to focus on the steering behavior.
-  const auto target_wz = curr_vx * std::tan(control_cmd.lateral.steering_tire_angle) / wheelbase;
+  const auto target_wz = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
+    kinematics_params, curr_vx, control_cmd.lateral.steering_tire_angle);
 
   const auto curr_lat_acc = curr_vx * curr_wz;
   const auto target_lat_acc = curr_vx * target_wz;
