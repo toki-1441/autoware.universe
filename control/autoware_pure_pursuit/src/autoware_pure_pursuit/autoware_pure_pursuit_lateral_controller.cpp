@@ -32,6 +32,7 @@
 
 #include "autoware/pure_pursuit/util/planning_utils.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 
 #include <algorithm>
@@ -110,8 +111,11 @@ TrajectoryPoint PurePursuitLateralController::calcNextPose(
 {
   geometry_msgs::msg::Transform transform;
   transform.translation = autoware_utils::create_translation(ds, 0.0, 0.0);
-  transform.rotation =
-    planning_utils::getQuaternionFromYaw(((tan(cmd.steering_tire_angle) * ds) / param_.wheel_base));
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
+  transform.rotation = planning_utils::getQuaternionFromYaw(
+    autoware::vehicle_kinematics::curvature_from_steer_angle(
+      kinematics_params, cmd.steering_tire_angle) *
+    ds);
   TrajectoryPoint output_p;
 
   tf2::Transform tf_pose;

@@ -14,6 +14,8 @@
 
 #include "autoware/pure_pursuit/util/planning_utils.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
+
 #include <limits>
 #include <utility>
 #include <vector>
@@ -90,7 +92,8 @@ double calcRadius(
 
 double convertCurvatureToSteeringAngle(double wheel_base, double kappa)
 {
-  return atan(wheel_base * kappa);
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheel_base};
+  return autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, kappa);
 }
 
 std::vector<geometry_msgs::msg::Pose> extractPoses(
