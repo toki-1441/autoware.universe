@@ -28,6 +28,7 @@
 #include <autoware/interpolation/linear_interpolation.hpp>
 #include <autoware/lanelet2_utils/nn_search.hpp>
 #include <autoware/motion_utils/trajectory/path_shift.hpp>
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/math/unit_conversion.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
@@ -669,6 +670,7 @@ double calc_necessary_longitudinal_distance(
   const double max_steer_angle_rate, const PathWithLaneId & centerline_path,
   const geometry_msgs::msg::Pose & start_pose)
 {
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheel_base};
   // TODO(Sugahara): This list of trial_distances is a temporary implementation. Define appropriate
   // candidate distances based on proper criteria.
   const std::vector<double> trial_distances = {
@@ -733,14 +735,16 @@ double calc_necessary_longitudinal_distance(
 
     // Calculate clothoid parameters for each arc based on their respective radii
     // Arc1 clothoid parameters (based on arc1.radius)
-    const double circular_steer_angle1 = std::atan(wheel_base / arc1.radius);
+    const double circular_steer_angle1 =
+      autoware::vehicle_kinematics::steer_angle_from_turning_radius(kinematics_params, arc1.radius);
     const double minimum_steer_time1 = circular_steer_angle1 / max_steer_angle_rate;
     const double L_min1 = initial_velocity * minimum_steer_time1;
     const double A_min1 = std::sqrt(arc1.radius * L_min1);
     const double alpha_clothoid1 = (L_min1 * L_min1) / (2.0 * A_min1 * A_min1);
 
     // Arc2 clothoid parameters (based on arc2.radius)
-    const double circular_steer_angle2 = std::atan(wheel_base / arc2.radius);
+    const double circular_steer_angle2 =
+      autoware::vehicle_kinematics::steer_angle_from_turning_radius(kinematics_params, arc2.radius);
     const double minimum_steer_time2 = circular_steer_angle2 / max_steer_angle_rate;
     const double L_min2 = initial_velocity * minimum_steer_time2;
     const double A_min2 = std::sqrt(arc2.radius * L_min2);
@@ -1087,6 +1091,7 @@ std::optional<PullOutPath> ClothoidPullOut::plan(
   const auto & route_handler = planner_data->route_handler;
   const auto & common_parameters = planner_data->parameters;
   const double wheel_base = common_parameters.vehicle_info.wheel_base_m;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheel_base};
   const double backward_path_length =
     planner_data->parameters.backward_path_length + parameters_.max_back_distance;
 
@@ -1153,7 +1158,8 @@ std::optional<PullOutPath> ClothoidPullOut::plan(
     // STEP 5-1: Generate arc path
     // ===================================================================
     // Calculate minimum radius based on the maximum steer angle
-    const double minimum_radius = wheel_base / std::tan(steer_angle);
+    const double minimum_radius =
+      autoware::vehicle_kinematics::turning_radius_from_steer_angle(kinematics_params, steer_angle);
 
     const double longitudinal_distance = calc_necessary_longitudinal_distance(
       minimum_radius, initial_velocity, wheel_base, max_steer_angle_rate, centerline_path,
@@ -1197,7 +1203,9 @@ std::optional<PullOutPath> ClothoidPullOut::plan(
 
     // Clothoid conversion process for first segment
     const double first_minimum_radius = first_segment.radius;
-    const double first_circular_steer_angle = std::atan(wheel_base / first_minimum_radius);
+    const double first_circular_steer_angle =
+      autoware::vehicle_kinematics::steer_angle_from_turning_radius(
+        kinematics_params, first_minimum_radius);
     const double first_minimum_steer_time = first_circular_steer_angle / max_steer_angle_rate;
     const double first_L_min = initial_velocity * first_minimum_steer_time;
     const double first_A_min = std::sqrt(first_minimum_radius * first_L_min);
@@ -1241,7 +1249,9 @@ std::optional<PullOutPath> ClothoidPullOut::plan(
 
     // Clothoid conversion process for second segment
     const double second_minimum_radius = second_segment.radius;
-    const double second_circular_steer_angle = std::atan(wheel_base / second_minimum_radius);
+    const double second_circular_steer_angle =
+      autoware::vehicle_kinematics::steer_angle_from_turning_radius(
+        kinematics_params, second_minimum_radius);
     const double second_minimum_steer_time = second_circular_steer_angle / max_steer_angle_rate;
     const double second_L_min = initial_velocity * second_minimum_steer_time;
     const double second_A_min = std::sqrt(second_minimum_radius * second_L_min);

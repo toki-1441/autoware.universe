@@ -15,6 +15,7 @@
 #ifndef AUTOWARE__FREESPACE_PLANNING_ALGORITHMS__KINEMATIC_BICYCLE_MODEL_HPP_
 #define AUTOWARE__FREESPACE_PLANNING_ALGORITHMS__KINEMATIC_BICYCLE_MODEL_HPP_
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 #include <tf2/utils.hpp>
@@ -30,7 +31,9 @@ static constexpr double eps = 0.001;
 
 inline double getTurningRadius(const double base_length, const double steering_angle)
 {
-  return base_length / std::tan(steering_angle);
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{base_length};
+  return autoware::vehicle_kinematics::turning_radius_from_steer_angle(
+    kinematics_params, steering_angle);
 }
 
 inline geometry_msgs::msg::Pose getPose(

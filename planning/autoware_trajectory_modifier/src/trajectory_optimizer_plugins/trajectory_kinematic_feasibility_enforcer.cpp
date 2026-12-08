@@ -17,6 +17,7 @@
 #include "autoware/trajectory_modifier/utils.hpp"
 
 #include <Eigen/Core>
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/ros/parameter.hpp>
 #include <autoware_utils/ros/update_param.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
@@ -88,7 +89,9 @@ void TrajectoryKinematicFeasibilityEnforcer::enforce_ackermann_yaw_rate_constrai
 
   // Maximum curvature from Ackermann constraint
   // κ_max = tan(δ_max) / L
-  const double kappa_max = std::tan(max_steer_rad) / wheelbase;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
+  const double kappa_max =
+    autoware::vehicle_kinematics::curvature_from_steer_angle(kinematics_params, max_steer_rad);
 
   // Pre-compute all segment distances from ORIGINAL trajectory before modifying any positions
   // This preserves arc lengths throughout the forward propagation

@@ -16,6 +16,7 @@
 
 #include "autoware/planning_validator_test_utils/test_parameters.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 
 #include <math.h>
@@ -136,7 +137,9 @@ Trajectory generateTrajectoryWithConstantCurvature(
     return generateTrajectory(interval_distance, speed, 0.0, size);
   }
 
-  const auto steering = std::atan(curvature * wheelbase);
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
+  const auto steering =
+    autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, curvature);
   const auto radius = 1.0 / curvature;
 
   Trajectory trajectory;
@@ -166,7 +169,9 @@ Trajectory generateTrajectoryWithConstantSteering(
   const double interval_distance, const double speed, const double steering_angle_rad,
   const size_t size, const double wheelbase)
 {
-  const auto curvature = std::tan(steering_angle_rad) / wheelbase;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
+  const auto curvature =
+    autoware::vehicle_kinematics::curvature_from_steer_angle(kinematics_params, steering_angle_rad);
   return generateTrajectoryWithConstantCurvature(
     interval_distance, speed, curvature, size, wheelbase);
 }
@@ -179,6 +184,7 @@ Trajectory generateTrajectoryWithConstantSteeringRate(
   trajectory.header.stamp = rclcpp::Clock{RCL_ROS_TIME}.now();
   double x = 0.0, y = 0.0, yaw = 0.0, steering_angle_rad = 0.0;
 
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
   constexpr double MAX_STEERING_ANGLE_RAD = M_PI / 3.0;
 
   for (size_t i = 0; i <= size; ++i) {
@@ -197,7 +203,8 @@ Trajectory generateTrajectoryWithConstantSteeringRate(
     trajectory.points.push_back(p);
 
     // Update x, y, yaw, and steering_angle for the next point
-    const auto curvature = std::tan(steering_angle_rad) / wheelbase;
+    const auto curvature = autoware::vehicle_kinematics::curvature_from_steer_angle(
+      kinematics_params, steering_angle_rad);
     double delta_yaw = curvature * interval_distance;
     yaw += delta_yaw;
     x += interval_distance * cos(yaw);

@@ -15,6 +15,7 @@
 #include "autoware/planning_validator_trajectory_checker/utils.hpp"
 
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 
 #include <algorithm>
@@ -309,16 +310,15 @@ std::pair<double, size_t> calcMaxRelativeAngles(const Trajectory & trajectory)
 void calcSteeringAngles(
   const Trajectory & trajectory, const double wheelbase, std::vector<double> & steering_vector)
 {
-  const auto curvatureToSteering = [](const auto k, const auto wheelbase) {
-    return std::atan(k * wheelbase);
-  };
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
 
   std::vector<double> curvature_vector;
   calcCurvature(trajectory, curvature_vector);
 
   steering_vector.clear();
   for (const auto k : curvature_vector) {
-    steering_vector.push_back(curvatureToSteering(k, wheelbase));
+    steering_vector.push_back(
+      autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, k));
   }
 }
 

@@ -14,6 +14,8 @@
 
 #include "forward_projection.hpp"
 
+#include <autoware/vehicle_kinematics/ackermann.hpp>
+
 #include <boost/geometry.hpp>
 #include <boost/geometry/algorithms/buffer.hpp>
 #include <boost/geometry/strategies/agnostic/buffer_distance_asymmetric.hpp>
@@ -60,24 +62,16 @@ linestring_t bicycleProjectionLine(
   line.reserve(params.points_per_projection);
   line.emplace_back(origin.x, origin.y);
   const auto dt = params.duration / (params.points_per_projection - 1);
-  const auto curvature = std::tan(steering_angle) / params.wheel_base;
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{params.wheel_base};
+  const autoware::vehicle_kinematics::State initial{{origin.x, origin.y, params.heading}, {}};
   for (auto i = 1; i < params.points_per_projection; ++i) {
     const auto t = i * dt;
-    // distance traveled along the arc and corresponding heading change
-    const auto distance = params.velocity * t;
-    const auto d_heading = curvature * distance;
-    const auto heading = params.heading + d_heading;
-    // the chord of the arc has length distance * sinc(d_heading / 2) and is oriented along the
-    // average heading
-    const auto half_d_heading = d_heading / 2.0;
-    const auto sinc =
-      std::abs(half_d_heading) < 1e-6 ? 1.0 : std::sin(half_d_heading) / half_d_heading;
-    const auto chord_length = distance * sinc;
-    const auto chord_heading = params.heading + half_d_heading;
-    // the extra length is applied along the heading reached at the end of the arc
+    const auto predicted = autoware::vehicle_kinematics::step(
+      kinematics_params, initial, params.velocity, steering_angle, t);
+    // The extra length follows the heading reached at the end of the arc.
     line.emplace_back(
-      origin.x + chord_length * std::cos(chord_heading) + params.extra_length * std::cos(heading),
-      origin.y + chord_length * std::sin(chord_heading) + params.extra_length * std::sin(heading));
+      predicted.pose.x + params.extra_length * std::cos(predicted.pose.yaw),
+      predicted.pose.y + params.extra_length * std::sin(predicted.pose.yaw));
   }
   return line;
 }

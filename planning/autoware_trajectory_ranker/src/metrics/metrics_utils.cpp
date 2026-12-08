@@ -18,6 +18,7 @@
 
 #include <autoware/interpolation/linear_interpolation.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
 #include <rclcpp/duration.hpp>
 #include <tf2/LinearMath/Vector3.hpp>
@@ -118,7 +119,8 @@ float pure_pursuit(const std::shared_ptr<TrajectoryPoints> & points, const Pose 
 float steer_command(
   const std::shared_ptr<TrajectoryPoints> & points, const Pose & ego_pose, const float wheel_base)
 {
-  return std::atan(wheel_base * pure_pursuit(points, ego_pose));
+  return static_cast<float>(autoware::vehicle_kinematics::steer_angle_from_curvature(
+    autoware::vehicle_kinematics::AckermannParams{wheel_base}, pure_pursuit(points, ego_pose)));
 }
 
 float time_to_collision(
