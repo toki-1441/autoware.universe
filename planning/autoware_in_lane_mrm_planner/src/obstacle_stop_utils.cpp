@@ -17,6 +17,7 @@
 #include <autoware/motion_utils/distance/distance.hpp>
 #include <autoware/motion_utils/trajectory/interpolation.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_kinematics/ackermann.hpp>
 #include <autoware_utils/geometry/boost_polygon_utils.hpp>
 #include <autoware_utils/transform/transforms.hpp>
 #include <range/v3/view.hpp>
@@ -73,12 +74,13 @@ TrajectoryPoints extend_trajectory(
   const auto lookback_pose = autoware::motion_utils::calcLongitudinalOffsetPose(
     trajectory_points, trajectory_points.size() - 1, -1.0 * lookback_distance);
 
+  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase_length};
   auto steering_angle = 0.0;
   if (lookback_pose) {
     const auto lookback_yaw = tf2::getYaw(lookback_pose.value().orientation);
     const auto delta_yaw = autoware_utils_geometry::normalize_radian(yaw_last - lookback_yaw);
     const auto k = delta_yaw / lookback_distance;
-    steering_angle = std::atan(k * wheelbase_length);
+    steering_angle = autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, k);
   }
 
   if (std::abs(steering_angle) < 1e-3) {
@@ -89,7 +91,8 @@ TrajectoryPoints extend_trajectory(
     return extended_trajectory;
   }
 
-  const auto turn_radius = wheelbase_length / std::tan(steering_angle);
+  const auto turn_radius = autoware::vehicle_kinematics::turning_radius_from_steer_angle(
+    kinematics_params, steering_angle);
   const auto yaw = tf2::getYaw(last_p.pose.orientation);
 
   constexpr double step = 0.5;
