@@ -18,6 +18,7 @@
 #include <autoware/behavior_velocity_planner_common/utilization/boost_geometry_helper.hpp>  // for toGeomPoly
 #include <autoware/behavior_velocity_planner_common/utilization/util.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_polygon_utils.hpp>  // for toPolygon2d
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/ros/uuid_helper.hpp>
@@ -51,6 +52,7 @@ RoundaboutModule::RoundaboutModule(
 : SceneModuleInterfaceWithRTC(module_id, logger, clock, time_keeper, planning_factor_interface),
   roundabout_reg_elem_(roundabout),
   planner_param_(planner_param),
+  vehicle_model_for_footprints_(autoware::vehicle_kinematics::create_vehicle_model(node)),
   lane_id_(lane_id),
   associative_ids_(associative_ids)
 {

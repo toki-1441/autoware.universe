@@ -23,6 +23,7 @@
 #include <autoware/behavior_velocity_intersection_module/result.hpp>
 #include <autoware/behavior_velocity_planner_common/utilization/state_machine.hpp>
 #include <autoware/behavior_velocity_rtc_interface/experimental/scene_module_interface_with_rtc.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_lanelet2_extension/regulatory_elements/roundabout.hpp>
 
 #include <memory>
@@ -207,6 +208,7 @@ private:
   const std::shared_ptr<const lanelet::autoware::Roundabout> roundabout_reg_elem_;
 
   const PlannerParam planner_param_;
+  std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> vehicle_model_for_footprints_;
 
   //! lanelet of this roundabout
   const lanelet::Id lane_id_;

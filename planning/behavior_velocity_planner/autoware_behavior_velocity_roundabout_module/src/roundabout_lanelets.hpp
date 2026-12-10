@@ -42,6 +42,10 @@ public:
     const InterpolatedPathInfo & interpolated_path_info,
     const autoware_utils::LinearRing2d & footprint, const double vehicle_length,
     [[maybe_unused]] lanelet::routing::RoutingGraphPtr routing_graph_ptr);
+  void update(
+    const InterpolatedPathInfo & interpolated_path_info,
+    const std::vector<autoware_utils::Polygon2d> & footprints, const double vehicle_length,
+    [[maybe_unused]] lanelet::routing::RoutingGraphPtr routing_graph_ptr);
 
   const lanelet::ConstLanelets & attention() const { return attention_; }
   const std::vector<std::optional<lanelet::ConstLineString3d>> & attention_stoplines() const

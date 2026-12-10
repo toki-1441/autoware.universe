@@ -20,6 +20,7 @@
 #include <lanelet2_routing/RoutingGraph.h>
 
 #include <string>
+#include <vector>
 
 namespace autoware::behavior_velocity_planner
 {
@@ -29,9 +30,20 @@ void RoundaboutLanelets::update(
   const autoware_utils::LinearRing2d & footprint, const double vehicle_length,
   [[maybe_unused]] lanelet::routing::RoutingGraphPtr routing_graph_ptr)
 {
+  update(
+    interpolated_path_info,
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, vehicle_length,
+    routing_graph_ptr);
+}
+
+void RoundaboutLanelets::update(
+  const InterpolatedPathInfo & interpolated_path_info,
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double vehicle_length,
+  [[maybe_unused]] lanelet::routing::RoutingGraphPtr routing_graph_ptr)
+{
   if (!first_attention_area_) {
     const auto first = util::getFirstPointInsidePolygonsByFootprint(
-      attention_non_preceding_area_, interpolated_path_info, footprint, vehicle_length);
+      attention_non_preceding_area_, interpolated_path_info, footprints, vehicle_length);
     if (first) {
       first_attention_lane_ = attention_non_preceding_.at(first.value().second);
       first_attention_area_ = attention_non_preceding_area_.at(first.value().second);
