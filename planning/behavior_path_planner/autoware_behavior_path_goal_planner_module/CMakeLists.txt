@@ -47,6 +47,8 @@ if(BUILD_EXAMPLES)
 endif()
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model model_test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
   file(GLOB_RECURSE TEST_SOURCES test/*.cpp)

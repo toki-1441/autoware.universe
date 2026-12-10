@@ -22,6 +22,7 @@ namespace autoware::behavior_path_planner
 FreespaceParkingRequest::FreespaceParkingRequest(const FreespaceParkingRequest & other)
 : parameters_(other.parameters_),
   vehicle_footprint_(other.vehicle_footprint_),
+  vehicle_footprints_(other.vehicle_footprints_),
   goal_candidates_(other.goal_candidates_),
   planner_data_(
     other.planner_data_ ? std::make_shared<PlannerData>(*other.planner_data_) : nullptr),

@@ -127,7 +127,10 @@ class PullOverPlannerBase
 public:
   PullOverPlannerBase(rclcpp::Node & node, const GoalPlannerParameters & parameters)
   : vehicle_info_{autoware::vehicle_info_utils::VehicleInfoUtils(node).getVehicleInfo()},
-    vehicle_footprint_{vehicle_info_.createFootprint()},
+    vehicle_model_for_footprints_{vehicle_kinematics::create_vehicle_model(node)},
+    vehicle_footprints_{vehicle_model_for_footprints_->footprints(vehicle_kinematics::State{})},
+    vehicle_footprint_{
+      vehicle_footprints_.empty() ? LinearRing2d{} : vehicle_footprints_.front().outer()},
     parameters_{parameters}
   {
   }
@@ -141,6 +144,8 @@ public:
 
 protected:
   const autoware::vehicle_info_utils::VehicleInfo vehicle_info_;
+  const std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_for_footprints_;
+  const std::vector<autoware_utils::Polygon2d> vehicle_footprints_;
   const LinearRing2d vehicle_footprint_;
   const GoalPlannerParameters parameters_;
 };

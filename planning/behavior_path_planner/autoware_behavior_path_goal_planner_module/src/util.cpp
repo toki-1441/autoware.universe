@@ -415,23 +415,37 @@ PredictedObjects filterObjectsByLateralDistance(
 bool isIntersectingAreas(
   const LinearRing2d & footprint, const std::vector<lanelet::BasicPolygon2d> & areas)
 {
-  for (const auto & area : areas) {
-    if (boost::geometry::intersects(area, footprint)) {
-      return true;
-    }
-  }
-  return false;
+  return isIntersectingAreas(
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, areas);
+}
+
+bool isIntersectingAreas(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const std::vector<lanelet::BasicPolygon2d> & areas)
+{
+  return std::any_of(footprints.begin(), footprints.end(), [&](const auto & footprint) {
+    return std::any_of(areas.begin(), areas.end(), [&](const auto & area) {
+      return boost::geometry::intersects(area, footprint);
+    });
+  });
 }
 
 bool isWithinAreas(
   const LinearRing2d & footprint, const std::vector<lanelet::BasicPolygon2d> & areas)
 {
-  for (const auto & area : areas) {
-    if (boost::geometry::within(footprint, area)) {
-      return true;
-    }
-  }
-  return false;
+  return isWithinAreas(
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, areas);
+}
+
+bool isWithinAreas(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const std::vector<lanelet::BasicPolygon2d> & areas)
+{
+  return std::all_of(footprints.begin(), footprints.end(), [&](const auto & footprint) {
+    return std::any_of(areas.begin(), areas.end(), [&](const auto & area) {
+      return boost::geometry::within(footprint, area);
+    });
+  });
 }
 
 std::vector<lanelet::BasicPolygon2d> getBusStopAreaPolygons(const lanelet::ConstLanelets & lanes)

@@ -101,7 +101,11 @@ GoalPlannerModule::GoalPlannerModule(
     planning_factor_interface},  // NOLINT
   parameters_{*parameters},
   vehicle_info_{autoware::vehicle_info_utils::VehicleInfoUtils(node).getVehicleInfo()},
-  vehicle_footprint_{vehicle_info_.createFootprint()},
+  vehicle_model_for_footprints_{vehicle_kinematics::create_vehicle_model(node)},
+  vehicle_footprints_{vehicle_model_for_footprints_->footprints(vehicle_kinematics::State{})},
+  vehicle_footprint_{
+    vehicle_footprints_.empty() ? autoware_utils::LinearRing2d{}
+                                : vehicle_footprints_.front().outer()},
   left_side_parking_{parameters_.parking_policy == ParkingPolicy::LEFT_SIDE},
   is_lane_parking_cb_running_{false},
   is_freespace_parking_cb_running_{false}
@@ -169,7 +173,7 @@ std::optional<PullOverPath> planFreespacePath(
 {
   auto goal_candidates = req.goal_candidates_;
   auto goal_searcher =
-    GoalSearcher::create(req.parameters_, req.vehicle_footprint_, req.get_planner_data());
+    GoalSearcher::create(req.parameters_, req.vehicle_footprints_, req.get_planner_data());
   goal_searcher.update(
     goal_candidates, req.get_occupancy_grid_map(), req.get_planner_data(), static_target_objects);
 
@@ -617,7 +621,7 @@ std::pair<LaneParkingResponse, FreespaceParkingResponse> GoalPlannerModule::sync
     if (!lane_parking_request_) {
       const auto & goal_searcher = goal_searcher_.value();
       lane_parking_request_.emplace(
-        vehicle_footprint_, goal_candidates_, getPreviousModuleOutput(),
+        vehicle_footprints_, goal_candidates_, getPreviousModuleOutput(),
         use_bus_stop_area_ && goal_searcher.bus_stop_area_available());
     }
     // NOTE: for the above reasons, PlannerManager/behavior_path_planner_node ensure that
@@ -662,7 +666,7 @@ std::pair<LaneParkingResponse, FreespaceParkingResponse> GoalPlannerModule::sync
     std::lock_guard<std::mutex> guard(freespace_parking_mutex_);
     if (!freespace_parking_request_) {
       freespace_parking_request_.emplace(
-        parameters_, vehicle_footprint_, goal_candidates_, *planner_data_);
+        parameters_, vehicle_footprints_, goal_candidates_, *planner_data_);
     }
     constexpr double stuck_time = 5.0;
     freespace_parking_request_.value().update(
@@ -694,7 +698,7 @@ void GoalPlannerModule::updateData()
   if (previous_module_path.points.empty() || previous_module_reference_path.points.empty()) return;
 
   if (!goal_searcher_) {
-    goal_searcher_.emplace(GoalSearcher::create(parameters_, vehicle_footprint_, planner_data_));
+    goal_searcher_.emplace(GoalSearcher::create(parameters_, vehicle_footprints_, planner_data_));
   }
   const auto & goal_searcher = goal_searcher_.value();
 

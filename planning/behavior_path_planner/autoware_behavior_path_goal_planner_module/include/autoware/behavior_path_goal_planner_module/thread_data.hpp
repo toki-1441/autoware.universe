@@ -35,7 +35,20 @@ public:
   LaneParkingRequest(
     const autoware_utils::LinearRing2d & vehicle_footprint, const GoalCandidates & goal_candidates,
     const BehaviorModuleOutput & upstream_module_output, const bool use_bus_stop_area)
-  : vehicle_footprint_(vehicle_footprint),
+  : LaneParkingRequest(
+      std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{vehicle_footprint}},
+      goal_candidates, upstream_module_output, use_bus_stop_area)
+  {
+  }
+
+  LaneParkingRequest(
+    const std::vector<autoware_utils::Polygon2d> & vehicle_footprints,
+    const GoalCandidates & goal_candidates, const BehaviorModuleOutput & upstream_module_output,
+    const bool use_bus_stop_area)
+  : vehicle_footprint_(
+      vehicle_footprints.empty() ? autoware_utils::LinearRing2d{}
+                                 : vehicle_footprints.front().outer()),
+    vehicle_footprints_(vehicle_footprints),
     goal_candidates_(goal_candidates),
     use_bus_stop_area_(use_bus_stop_area),
     upstream_module_output_(upstream_module_output)
@@ -49,6 +62,7 @@ public:
     const bool trigger_thread_on_approach, const LaneChangeContext::State & lane_change_state);
 
   const autoware_utils::LinearRing2d vehicle_footprint_;
+  const std::vector<autoware_utils::Polygon2d> vehicle_footprints_;
   const GoalCandidates goal_candidates_;
   const bool use_bus_stop_area_;
 
@@ -89,8 +103,22 @@ public:
     const GoalPlannerParameters & parameters,
     const autoware_utils::LinearRing2d & vehicle_footprint, const GoalCandidates & goal_candidates,
     const PlannerData & planner_data)
+  : FreespaceParkingRequest(
+      parameters,
+      std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{vehicle_footprint}},
+      goal_candidates, planner_data)
+  {
+  }
+
+  FreespaceParkingRequest(
+    const GoalPlannerParameters & parameters,
+    const std::vector<autoware_utils::Polygon2d> & vehicle_footprints,
+    const GoalCandidates & goal_candidates, const PlannerData & planner_data)
   : parameters_(parameters),
-    vehicle_footprint_(vehicle_footprint),
+    vehicle_footprint_(
+      vehicle_footprints.empty() ? autoware_utils::LinearRing2d{}
+                                 : vehicle_footprints.front().outer()),
+    vehicle_footprints_(vehicle_footprints),
     goal_candidates_(goal_candidates)
   {
     initializeOccupancyGridMap(planner_data, parameters_);
@@ -106,6 +134,7 @@ public:
 
   const GoalPlannerParameters parameters_;
   const autoware_utils::LinearRing2d vehicle_footprint_;
+  const std::vector<autoware_utils::Polygon2d> vehicle_footprints_;
   const GoalCandidates goal_candidates_;
 
   const std::shared_ptr<PlannerData> & get_planner_data() const { return planner_data_; }

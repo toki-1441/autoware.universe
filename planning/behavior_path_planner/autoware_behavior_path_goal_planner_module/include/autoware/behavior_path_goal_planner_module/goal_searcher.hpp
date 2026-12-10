@@ -37,6 +37,10 @@ public:
   static GoalSearcher create(
     const GoalPlannerParameters & parameters, const LinearRing2d & vehicle_footprint,
     const std::shared_ptr<const PlannerData> & planner_data);
+  static GoalSearcher create(
+    const GoalPlannerParameters & parameters,
+    const std::vector<autoware_utils::Polygon2d> & vehicle_footprints,
+    const std::shared_ptr<const PlannerData> & planner_data);
 
 public:
   GoalCandidates search(
@@ -74,6 +78,13 @@ private:
     const lanelet::BasicPolygons2d & no_parking_area_polygons,
     const lanelet::BasicPolygons2d & no_stopping_area_polygons,
     const lanelet::BasicPolygons2d & bus_stop_area_polygons);
+  GoalSearcher(
+    const GoalPlannerParameters & parameters,
+    const std::vector<autoware_utils::Polygon2d> & vehicle_footprints, const bool left_side_parking,
+    const lanelet::ConstLanelets & pull_over_lanes,
+    const lanelet::BasicPolygons2d & no_parking_area_polygons,
+    const lanelet::BasicPolygons2d & no_stopping_area_polygons,
+    const lanelet::BasicPolygons2d & bus_stop_area_polygons);
 
   void countObjectsToAvoid(
     GoalCandidates & goal_candidates, const PredictedObjects & objects,
@@ -92,6 +103,7 @@ private:
 
   const GoalPlannerParameters parameters_;
   const LinearRing2d vehicle_footprint_;
+  const std::vector<autoware_utils::Polygon2d> vehicle_footprints_;
   const bool left_side_parking_;
   const lanelet::ConstLanelets pull_over_lanes_;
   const lanelet::BasicPolygons2d no_parking_area_polygons_;

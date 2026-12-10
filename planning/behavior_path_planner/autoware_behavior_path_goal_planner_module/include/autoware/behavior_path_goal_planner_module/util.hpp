@@ -142,12 +142,18 @@ std::vector<Polygon2d> createPathFootPrints(
  */
 bool isIntersectingAreas(
   const LinearRing2d & footprint, const std::vector<lanelet::BasicPolygon2d> & areas);
+bool isIntersectingAreas(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const std::vector<lanelet::BasicPolygon2d> & areas);
 
 /**
  * @brief check if footprint is within one of the areas
  */
 bool isWithinAreas(
   const LinearRing2d & footprint, const std::vector<lanelet::BasicPolygon2d> & areas);
+bool isWithinAreas(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const std::vector<lanelet::BasicPolygon2d> & areas);
 
 /**
  * @brief query BusStopArea polygons associated with given lanes

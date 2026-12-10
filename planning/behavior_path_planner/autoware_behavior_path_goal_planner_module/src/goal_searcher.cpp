@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -242,8 +243,25 @@ GoalSearcher::GoalSearcher(
   const lanelet::BasicPolygons2d & no_parking_area_polygons,
   const lanelet::BasicPolygons2d & no_stopping_area_polygons,
   const lanelet::BasicPolygons2d & bus_stop_area_polygons)
+: GoalSearcher(
+    parameters,
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{vehicle_footprint}},
+    left_side_parking, pull_over_lanes, no_parking_area_polygons, no_stopping_area_polygons,
+    bus_stop_area_polygons)
+{
+}
+
+GoalSearcher::GoalSearcher(
+  const GoalPlannerParameters & parameters,
+  const std::vector<autoware_utils::Polygon2d> & vehicle_footprints, const bool left_side_parking,
+  const lanelet::ConstLanelets & pull_over_lanes,
+  const lanelet::BasicPolygons2d & no_parking_area_polygons,
+  const lanelet::BasicPolygons2d & no_stopping_area_polygons,
+  const lanelet::BasicPolygons2d & bus_stop_area_polygons)
 : parameters_(parameters),
-  vehicle_footprint_(vehicle_footprint),
+  vehicle_footprint_(
+    vehicle_footprints.empty() ? LinearRing2d{} : vehicle_footprints.front().outer()),
+  vehicle_footprints_(vehicle_footprints),
   left_side_parking_(left_side_parking),
   pull_over_lanes_(pull_over_lanes),
   no_parking_area_polygons_(no_parking_area_polygons),
@@ -254,6 +272,17 @@ GoalSearcher::GoalSearcher(
 
 GoalSearcher GoalSearcher::create(
   const GoalPlannerParameters & parameters, const LinearRing2d & vehicle_footprint,
+  const std::shared_ptr<const PlannerData> & planner_data)
+{
+  return create(
+    parameters,
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{vehicle_footprint}},
+    planner_data);
+}
+
+GoalSearcher GoalSearcher::create(
+  const GoalPlannerParameters & parameters,
+  const std::vector<autoware_utils::Polygon2d> & vehicle_footprints,
   const std::shared_ptr<const PlannerData> & planner_data)
 {
   const auto left_side_parking = parameters.parking_policy == ParkingPolicy::LEFT_SIDE;
@@ -286,7 +315,7 @@ GoalSearcher GoalSearcher::create(
   }
 
   return GoalSearcher(
-    parameters, vehicle_footprint, left_side_parking, pull_over_lanes, no_parking_area_polygons,
+    parameters, vehicle_footprints, left_side_parking, pull_over_lanes, no_parking_area_polygons,
     no_stopping_area_polygons, bus_stop_area_polygons);
 }
 
@@ -370,8 +399,8 @@ GoalCandidates GoalSearcher::search(
       const Pose goal_pose =
         calc_offset_pose(pose_with_min_margin_from_boundary, 0.0, sign * dy, 0.0);
 
-      const auto transformed_vehicle_footprint = autoware_utils::transform_vector(
-        vehicle_footprint_, autoware_utils::pose2transform(goal_pose));
+      const auto transformed_vehicle_footprint =
+        utils::transform_footprints(vehicle_footprints_, goal_pose);
 
       if (
         use_bus_stop_area && !goal_planner_utils::isWithinAreas(
@@ -393,8 +422,12 @@ GoalCandidates GoalSearcher::search(
         break;
       }
 
-      if (!boost::geometry::within(
-            transformed_vehicle_footprint, departure_check_lane.polygon2d().basicPolygon())) {
+      if (!std::all_of(
+            transformed_vehicle_footprint.begin(), transformed_vehicle_footprint.end(),
+            [&](const auto & footprint) {
+              return boost::geometry::within(
+                footprint, departure_check_lane.polygon2d().basicPolygon());
+            })) {
         continue;
       }
 
@@ -464,10 +497,13 @@ void GoalSearcher::countObjectsToAvoid(
   // count number of objects to avoid
   for (const auto & object : objects.objects) {
     for (const auto & p : current_center_line_path.points) {
-      const auto transformed_vehicle_footprint = autoware_utils::transform_vector(
-        vehicle_footprint_, autoware_utils::pose2transform(p.point.pose));
+      const auto transformed_vehicle_footprints =
+        utils::transform_footprints(vehicle_footprints_, p.point.pose);
       const auto obj_polygon = autoware_utils::to_polygon2d(object);
-      const double distance = boost::geometry::distance(obj_polygon, transformed_vehicle_footprint);
+      double distance = std::numeric_limits<double>::max();
+      for (const auto & footprint : transformed_vehicle_footprints) {
+        distance = std::min(distance, boost::geometry::distance(obj_polygon, footprint));
+      }
       if (distance > parameters_.object_recognition_collision_check_hard_margins.back()) {
         continue;
       }
@@ -560,7 +596,7 @@ bool GoalSearcher::isSafeGoalWithMarginScaleFactor(
 
   if (
     utils::checkCollisionBetweenFootprintAndObjects(
-      vehicle_footprint_, goal_pose, objects, margin)) {
+      vehicle_footprints_, goal_pose, objects, margin)) {
     return false;
   }
 
@@ -593,7 +629,7 @@ bool GoalSearcher::checkCollision(
 
   if (
     utils::checkCollisionBetweenFootprintAndObjects(
-      vehicle_footprint_, pose, objects,
+      vehicle_footprints_, pose, objects,
       parameters_.object_recognition_collision_check_hard_margins.back())) {
     return true;
   }

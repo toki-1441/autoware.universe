@@ -297,6 +297,8 @@ private:
   const SafetyCheckParams safety_check_params_ = parameters_.safety_check_params;
 
   const autoware::vehicle_info_utils::VehicleInfo vehicle_info_;
+  const std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_for_footprints_;
+  const std::vector<autoware_utils::Polygon2d> vehicle_footprints_;
   const autoware_utils::LinearRing2d vehicle_footprint_;
 
   const bool left_side_parking_;
