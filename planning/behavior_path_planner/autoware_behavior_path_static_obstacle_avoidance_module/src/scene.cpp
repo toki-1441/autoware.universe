@@ -1675,17 +1675,15 @@ bool StaticObstacleAvoidanceModule::is_operator_approval_required(
       linestring.emplace_back(p.x, p.y);
     });
 
-    const auto footprint_ring = planner_data_->parameters.vehicle_info.createFootprint();
-
+    const auto model =
+      planner_data_->vehicle_model
+        ? planner_data_->vehicle_model
+        : vehicle_kinematics::create_vehicle_model(planner_data_->parameters.vehicle_info);
+    const auto footprints = model->footprints(vehicle_kinematics::State{});
     for (size_t i = shift_line.start_idx; i < shift_line.end_idx; ++i) {
-      const auto transform =
-        autoware_utils::pose2transform(autoware_utils::get_pose(shifted_path.path.points.at(i)));
-
-      autoware_utils_geometry::Polygon2d footprint_polygon;
-      footprint_polygon.outer() = autoware_utils::transform_vector(footprint_ring, transform);
-      boost::geometry::correct(footprint_polygon);
-
-      if (boost::geometry::intersects(footprint_polygon, linestring)) {
+      if (
+        utils::static_obstacle_avoidance::footprints_intersect_line(
+          footprints, autoware_utils::get_pose(shifted_path.path.points.at(i)), linestring)) {
         return true;
       }
     }

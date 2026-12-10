@@ -14,6 +14,8 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
 )
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}
     test/test_utils.cpp
     test/test_behavior_path_planner_node_interface.cpp

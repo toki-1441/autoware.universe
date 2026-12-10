@@ -28,6 +28,10 @@
 namespace autoware::behavior_path_planner::utils::static_obstacle_avoidance
 {
 
+bool footprints_intersect_line(
+  const std::vector<autoware_utils::Polygon2d> & local_footprints,
+  const geometry_msgs::msg::Pose & pose, const lanelet::BasicLineString2d & line);
+
 using autoware::behavior_path_planner::PlannerData;
 using autoware::behavior_path_planner::utils::path_safety_checker::ExtendedPredictedObject;
 using autoware::behavior_path_planner::utils::path_safety_checker::

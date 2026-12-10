@@ -50,6 +50,18 @@
 namespace autoware::behavior_path_planner::utils::static_obstacle_avoidance
 {
 
+bool footprints_intersect_line(
+  const std::vector<autoware_utils::Polygon2d> & local_footprints,
+  const geometry_msgs::msg::Pose & pose, const lanelet::BasicLineString2d & line)
+{
+  auto footprints = transform_footprints(local_footprints, pose);
+  for (auto & footprint : footprints) {
+    boost::geometry::correct(footprint);
+    if (boost::geometry::intersects(footprint, line)) return true;
+  }
+  return false;
+}
+
 using autoware::behavior_path_planner::utils::traffic_light::getDistanceToNextTrafficLight;
 using autoware_perception_msgs::msg::TrafficLightElement;
 
