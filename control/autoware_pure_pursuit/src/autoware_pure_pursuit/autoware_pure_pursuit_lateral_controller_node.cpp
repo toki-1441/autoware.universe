@@ -30,6 +30,7 @@
 
 #include "autoware/pure_pursuit/autoware_pure_pursuit_lateral_controller_node.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/system/stop_watch.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
@@ -56,7 +57,9 @@ PurePursuitLateralControllerNode::PurePursuitLateralControllerNode(rclcpp::Node 
 : clock_(node.get_clock()),
   logger_(node.get_logger().get_child("lateral_controller")),
   writer_(logger_, clock_),
-  controller_(std::make_unique<PurePursuitLateralController>(createConfig(node), writer_))
+  controller_(
+    std::make_unique<PurePursuitLateralController>(
+      createConfig(node), writer_, vehicle_kinematics::create_vehicle_model(node)))
 {
   // Debug Publishers
   pub_debug_values_ =

@@ -21,6 +21,7 @@
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/transform_datatypes.hpp>
 #include <tf2/utils.hpp>
@@ -53,6 +54,8 @@ double calcLateralError2D(
 double calcRadius(
   const geometry_msgs::msg::Point & target, const geometry_msgs::msg::Pose & current_pose);
 double convertCurvatureToSteeringAngle(double wheel_base, double kappa);
+double convertCurvatureToSteeringAngle(
+  const vehicle_kinematics::VehicleModel & model, double kappa);
 
 std::vector<geometry_msgs::msg::Pose> extractPoses(
   const autoware_planning_msgs::msg::Trajectory & motions);

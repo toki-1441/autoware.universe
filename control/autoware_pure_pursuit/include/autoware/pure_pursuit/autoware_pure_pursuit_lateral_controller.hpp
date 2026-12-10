@@ -38,6 +38,7 @@
 #include <autoware/motion_utils/resample/resample.hpp>
 #include <autoware/motion_utils/trajectory/conversion.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 
 #include "autoware_control_msgs/msg/lateral.hpp"
 #include "autoware_internal_debug_msgs/msg/float32_multi_array_stamped.hpp"
@@ -103,6 +104,9 @@ public:
   /// \param writer Where the controller writes its log. It has to outlive this object.
   PurePursuitLateralController(
     const PurePursuitLateralControllerConfig & config, const LogWriter & writer);
+  PurePursuitLateralController(
+    const PurePursuitLateralControllerConfig & config, const LogWriter & writer,
+    std::shared_ptr<const vehicle_kinematics::VehicleModel> model);
 
   /// Compute the command of one control cycle.
   /// \param stamp Time of the cycle. The command and the lookahead debug values have this stamp.
@@ -115,6 +119,7 @@ public:
     const InputData & input_data, const rclcpp::Time & stamp) override;
 
 private:
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   const LogWriter & writer_;
   std::vector<TrajectoryPoint> output_tp_array_;
   autoware_planning_msgs::msg::Trajectory::SharedPtr trajectory_resampled_;
@@ -145,6 +150,9 @@ private:
    */
 
   TrajectoryPoint calcNextPose(const double ds, TrajectoryPoint & point, Lateral cmd) const;
+  TrajectoryPoint calcNextPose(
+    const double ds, TrajectoryPoint & point, Lateral cmd,
+    const vehicle_kinematics::VehicleModel & model) const;
 
   std::optional<Trajectory> generatePredictedTrajectory(
     const rclcpp::Time & stamp, PurePursuitLateralControllerResult & result);

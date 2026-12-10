@@ -92,8 +92,13 @@ double calcRadius(
 
 double convertCurvatureToSteeringAngle(double wheel_base, double kappa)
 {
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheel_base};
-  return autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, kappa);
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheel_base}};
+  return convertCurvatureToSteeringAngle(model, kappa);
+}
+
+double convertCurvatureToSteeringAngle(const vehicle_kinematics::VehicleModel & model, double kappa)
+{
+  return model.steer_angle_from_curvature(kappa);
 }
 
 std::vector<geometry_msgs::msg::Pose> extractPoses(

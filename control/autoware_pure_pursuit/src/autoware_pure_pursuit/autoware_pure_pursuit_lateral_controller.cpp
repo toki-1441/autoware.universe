@@ -59,7 +59,22 @@ namespace autoware::pure_pursuit
 {
 PurePursuitLateralController::PurePursuitLateralController(
   const PurePursuitLateralControllerConfig & config, const LogWriter & writer)
-: writer_(writer), param_(config)
+: PurePursuitLateralController(
+    config, writer,
+    std::make_shared<vehicle_kinematics::AckermannModel>(
+      vehicle_kinematics::AckermannParams{config.wheel_base}))
+{
+}
+
+PurePursuitLateralController::PurePursuitLateralController(
+  const PurePursuitLateralControllerConfig & config, const LogWriter & writer,
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+: vehicle_model_(
+    model ? std::move(model)
+          : std::make_shared<vehicle_kinematics::AckermannModel>(
+              vehicle_kinematics::AckermannParams{config.wheel_base})),
+  writer_(writer),
+  param_(config)
 {
   pure_pursuit_ = std::make_unique<PurePursuit>();
   pure_pursuit_->setLogWriter(writer_);
@@ -109,13 +124,17 @@ double PurePursuitLateralController::calcLookaheadDistance(
 TrajectoryPoint PurePursuitLateralController::calcNextPose(
   const double ds, TrajectoryPoint & point, Lateral cmd) const
 {
+  return calcNextPose(ds, point, cmd, *vehicle_model_);
+}
+
+TrajectoryPoint PurePursuitLateralController::calcNextPose(
+  const double ds, TrajectoryPoint & point, Lateral cmd,
+  const vehicle_kinematics::VehicleModel & model) const
+{
   geometry_msgs::msg::Transform transform;
   transform.translation = autoware_utils::create_translation(ds, 0.0, 0.0);
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
   transform.rotation = planning_utils::getQuaternionFromYaw(
-    autoware::vehicle_kinematics::curvature_from_steer_angle(
-      kinematics_params, cmd.steering_tire_angle) *
-    ds);
+    model.curvature_from_steer_angle(cmd.steering_tire_angle) * ds);
   TrajectoryPoint output_p;
 
   tf2::Transform tf_pose;
@@ -372,7 +391,7 @@ Lateral PurePursuitLateralController::generateCtrlCmdMsg(
   const double target_curvature, const rclcpp::Time & stamp)
 {
   const double tmp_steering =
-    planning_utils::convertCurvatureToSteeringAngle(param_.wheel_base, target_curvature);
+    planning_utils::convertCurvatureToSteeringAngle(*vehicle_model_, target_curvature);
   Lateral cmd;
   cmd.stamp = stamp;
   cmd.steering_tire_angle = static_cast<float>(

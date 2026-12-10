@@ -18,6 +18,8 @@ ament_auto_add_library(${PROJECT_NAME}_core SHARED
   src/${PROJECT_NAME}_core/${PROJECT_NAME}.cpp
 )
 
+target_link_libraries(${PROJECT_NAME}_core fmt::fmt)
+
 # autoware_pure_pursuit
 ament_auto_add_library(${PROJECT_NAME}_lateral_controller SHARED
   src/${PROJECT_NAME}/${PROJECT_NAME}_lateral_controller.cpp
@@ -31,6 +33,9 @@ target_link_libraries(${PROJECT_NAME}_lateral_controller
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model ${PROJECT_NAME}_core)
   set(TEST_LATERAL_CONTROLLER_EXE test_pure_pursuit_lateral_controller)
   ament_add_ros_isolated_gtest(${TEST_LATERAL_CONTROLLER_EXE}
     test/test_pure_pursuit_lateral_controller.cpp
