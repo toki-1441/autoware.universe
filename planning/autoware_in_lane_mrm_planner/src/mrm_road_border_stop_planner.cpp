@@ -16,6 +16,7 @@
 
 #include <autoware/motion_utils/marker/marker_helper.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/ros/marker_helper.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
 
@@ -144,6 +145,18 @@ std::vector<const BoundarySegmentIndex::Entry *> BoundarySegmentIndex::query(
 void MrmRoadBorderStopPlanner::initialize(
   autoware::agnocast_wrapper::Node * node, const VehicleInfo & vehicle_info, const Params & params)
 {
+  initialize(
+    node, vehicle_info, params,
+    node ? vehicle_kinematics::create_vehicle_model(*node)
+         : vehicle_kinematics::create_vehicle_model(vehicle_info));
+}
+
+void MrmRoadBorderStopPlanner::initialize(
+  autoware::agnocast_wrapper::Node * node, const VehicleInfo & vehicle_info, const Params & params,
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model)
+{
+  vehicle_model_ = vehicle_model ? std::move(vehicle_model)
+                                 : vehicle_kinematics::create_vehicle_model(vehicle_info);
   node_ = node;
   vehicle_info_ = vehicle_info;
   update_params(params);
@@ -159,8 +172,10 @@ void MrmRoadBorderStopPlanner::initialize(
 void MrmRoadBorderStopPlanner::update_params(const Params & params)
 {
   params_ = params.road_border_stop;
-  base_footprint_ =
-    vehicle_info_.createFootprint(params_.lateral_margin, params_.longitudinal_margin);
+  base_footprints_ = vehicle_model_->footprints(
+    vehicle_kinematics::State{}, {params_.lateral_margin, params_.longitudinal_margin});
+  base_footprint_ = base_footprints_.empty() ? autoware_utils_geometry::LinearRing2d{}
+                                             : base_footprints_.front().outer();
   if (
     lanelet_map_ptr_ &&
     !boundary_index_.is_built_for(lanelet_map_ptr_, params_.boundary_types_to_detect)) {
@@ -233,7 +248,8 @@ std::optional<RoadBorderContact> MrmRoadBorderStopPlanner::find_first_contact(
 
   // The first footprint is the ego itself (not the trajectory point behind it at the segment
   // start).
-  if (const auto hit = find_intersecting_segment(create_footprint(ego_pose), ego_pose.position.z)) {
+  if (
+    const auto hit = find_intersecting_segment(create_footprints(ego_pose), ego_pose.position.z)) {
     return make_contact(**hit, ego_arc_length, ego_pose);
   }
 
@@ -246,7 +262,7 @@ std::optional<RoadBorderContact> MrmRoadBorderStopPlanner::find_first_contact(
     if (arc - ego_arc_length > params_.max_check_length) break;
 
     const auto & pose = points.at(i).pose;
-    const auto hit = find_intersecting_segment(create_footprint(pose), pose.position.z);
+    const auto hit = find_intersecting_segment(create_footprints(pose), pose.position.z);
     if (!hit) {
       pose_prev = pose;
       arc_prev = arc;
@@ -260,12 +276,33 @@ std::optional<RoadBorderContact> MrmRoadBorderStopPlanner::find_first_contact(
 
 Polygon2d MrmRoadBorderStopPlanner::create_footprint(const geometry_msgs::msg::Pose & pose) const
 {
-  const auto ring = autoware_utils_geometry::transform_vector(
-    base_footprint_, autoware_utils_geometry::pose2transform(pose));
-  Polygon2d polygon;
-  polygon.outer() = ring;
-  bg::correct(polygon);
-  return polygon;
+  const auto footprints = create_footprints(pose);
+  return footprints.empty() ? Polygon2d{} : footprints.front();
+}
+
+std::vector<Polygon2d> MrmRoadBorderStopPlanner::create_footprints(
+  const geometry_msgs::msg::Pose & pose) const
+{
+  auto polygons = base_footprints_;
+  const auto transform = autoware_utils_geometry::pose2transform(pose);
+  for (auto & polygon : polygons) {
+    polygon.outer() = autoware_utils_geometry::transform_vector(polygon.outer(), transform);
+    for (auto & inner : polygon.inners()) {
+      inner = autoware_utils_geometry::transform_vector(inner, transform);
+    }
+    bg::correct(polygon);
+  }
+  return polygons;
+}
+
+std::optional<const BoundarySegmentIndex::Entry *>
+MrmRoadBorderStopPlanner::find_intersecting_segment(
+  const std::vector<Polygon2d> & footprints, const double pose_z) const
+{
+  for (const auto & footprint : footprints) {
+    if (const auto hit = find_intersecting_segment(footprint, pose_z)) return hit;
+  }
+  return std::nullopt;
 }
 
 bool MrmRoadBorderStopPlanner::is_within_height(
@@ -305,7 +342,7 @@ std::pair<double, geometry_msgs::msg::Pose> MrmRoadBorderStopPlanner::refine_con
     const double mid = 0.5 * (lo + hi);
     const auto pose = autoware_utils_geometry::calc_interpolated_pose(
       pose_prev, pose_contact, mid, /*set_orientation_from_position_direction=*/false);
-    if (find_intersecting_segment(create_footprint(pose), pose.position.z)) {
+    if (find_intersecting_segment(create_footprints(pose), pose.position.z)) {
       hi = mid;
       pose_hi = pose;
     } else {
@@ -387,7 +424,10 @@ void MrmRoadBorderStopPlanner::publish_debug_markers(const Odometry & odom) cons
   if (last_contact_) {
     const auto & c = *last_contact_;
     const auto red = autoware_utils::create_marker_color(1.0, 0.2, 0.2, 0.9);
-    add_polygon_marker(create_footprint(c.contact_pose), "contact_footprint", 0, red, 0.15);
+    int footprint_id = 0;
+    for (const auto & footprint : create_footprints(c.contact_pose)) {
+      add_polygon_marker(footprint, "contact_footprint", footprint_id++, red, 0.15);
+    }
 
     Marker seg = autoware_utils::create_default_marker(
       "map", now, "contact_segment", 0, Marker::LINE_STRIP,

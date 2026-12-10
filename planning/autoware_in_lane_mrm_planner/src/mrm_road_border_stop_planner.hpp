@@ -19,6 +19,7 @@
 
 #include <autoware/agnocast_wrapper/node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_utils_geometry/boost_geometry.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -92,6 +93,11 @@ public:
   void initialize(
     autoware::agnocast_wrapper::Node * node, const VehicleInfo & vehicle_info,
     const Params & params);
+  void initialize(
+    autoware::agnocast_wrapper::Node * node, const VehicleInfo & vehicle_info,
+    const Params & params, std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model);
+  std::vector<autoware_utils_geometry::Polygon2d> create_footprints(
+    const geometry_msgs::msg::Pose & pose) const;
   void update_params(const Params & params);
   void set_lanelet_map(const lanelet::LaneletMapPtr & lanelet_map_ptr);
 
@@ -123,6 +129,8 @@ private:
   autoware_utils_geometry::Polygon2d create_footprint(const geometry_msgs::msg::Pose & pose) const;
   std::optional<const BoundarySegmentIndex::Entry *> find_intersecting_segment(
     const autoware_utils_geometry::Polygon2d & footprint, const double pose_z) const;
+  std::optional<const BoundarySegmentIndex::Entry *> find_intersecting_segment(
+    const std::vector<autoware_utils_geometry::Polygon2d> & footprints, const double pose_z) const;
   bool is_within_height(const BoundarySegmentIndex::Entry & entry, const double pose_z) const;
   /// Bisection between a non-interfering and an interfering pose. Returns the refined arc length
   /// and the corresponding (interpolated) pose.
@@ -135,6 +143,8 @@ private:
 
   autoware::agnocast_wrapper::Node * node_{nullptr};
   VehicleInfo vehicle_info_;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
+  std::vector<autoware_utils_geometry::Polygon2d> base_footprints_;
   RoadBorderStopParams params_;
   autoware_utils_geometry::LinearRing2d base_footprint_;
 

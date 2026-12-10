@@ -53,6 +53,9 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_lib
 )
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME}_lib)
+  target_compile_options(test_footprint_model PRIVATE -Wno-error=deprecated-declarations)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
   target_link_libraries(test_vehicle_model ${PROJECT_NAME}_lib)
