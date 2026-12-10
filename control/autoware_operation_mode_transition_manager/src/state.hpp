@@ -18,6 +18,7 @@
 #include "autoware_operation_mode_transition_manager/msg/operation_mode_transition_manager_debug.hpp"
 #include "data.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -74,6 +75,11 @@ public:
   DebugInfo getDebugInfo() override { return debug_info_; }
 
 private:
+  friend struct AutonomousModeTestAccess;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
+  std::pair<bool, bool> hasDangerLateralAcceleration(
+    const vehicle_kinematics::VehicleModel & model, const Odometry & kinematics,
+    const Control & control_cmd);
   bool hasDangerAcceleration(const Odometry & kinematics, const Control & control_cmd) const;
   std::pair<bool, bool> hasDangerLateralAcceleration(
     const Odometry & kinematics, const Control & control_cmd);

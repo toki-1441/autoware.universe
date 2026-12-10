@@ -18,6 +18,7 @@
 
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
 #include <autoware/vehicle_info_utils/vehicle_kinematics.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/geometry/pose_deviation.hpp>
 
@@ -37,6 +38,7 @@ AutonomousMode::AutonomousMode(rclcpp::Node * node)
 : logger_(node->get_logger()), clock_(node->get_clock())
 {
   vehicle_info_ = autoware::vehicle_info_utils::VehicleInfoUtils(*node).getVehicleInfo();
+  vehicle_model_ = vehicle_kinematics::create_vehicle_model(*node);
 
   check_engage_condition_ = node->declare_parameter<bool>("check_engage_condition");
   enable_engage_on_driving_ = node->declare_parameter<bool>("enable_engage_on_driving");
@@ -191,14 +193,22 @@ bool AutonomousMode::hasDangerAcceleration(
 std::pair<bool, bool> AutonomousMode::hasDangerLateralAcceleration(
   const Odometry & kinematics, const Control & control_cmd)
 {
-  const auto kinematics_params = autoware::vehicle_kinematics::from_vehicle_info(vehicle_info_);
+  const vehicle_kinematics::AckermannModel model{
+    vehicle_kinematics::from_vehicle_info(vehicle_info_)};
+  return hasDangerLateralAcceleration(model, kinematics, control_cmd);
+}
+
+std::pair<bool, bool> AutonomousMode::hasDangerLateralAcceleration(
+  const vehicle_kinematics::VehicleModel & model, const Odometry & kinematics,
+  const Control & control_cmd)
+{
   const auto curr_vx = kinematics.twist.twist.linear.x;
   const auto curr_wz = kinematics.twist.twist.angular.z;
 
   // Calculate angular velocity from kinematics model.
   // Use current_vx to focus on the steering behavior.
-  const auto target_wz = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
-    kinematics_params, curr_vx, control_cmd.lateral.steering_tire_angle);
+  const auto target_wz =
+    model.yaw_rate_from_steer_angle(curr_vx, control_cmd.lateral.steering_tire_angle);
 
   const auto curr_lat_acc = curr_vx * curr_wz;
   const auto target_lat_acc = curr_vx * target_wz;
@@ -284,7 +294,7 @@ bool AutonomousMode::isModeChangeAvailable(const InputData & input_data)
 
   // No engagement if the lateral acceleration is over threshold
   const auto [has_large_lat_acc, has_large_lat_acc_diff] =
-    hasDangerLateralAcceleration(kinematics, control_cmd);
+    hasDangerLateralAcceleration(*vehicle_model_, kinematics, control_cmd);
   const auto large_lateral_acceleration_ok = !has_large_lat_acc;
   const auto large_lateral_acceleration_diff_ok = !has_large_lat_acc_diff;
 
