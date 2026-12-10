@@ -15,6 +15,7 @@
 #include "mrm_obstacle_stop_planner.hpp"
 
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/ros/marker_helper.hpp>
 #include <autoware_utils/transform/transforms.hpp>
@@ -43,6 +44,7 @@ void MrmObstacleStopPlanner::initialize(
 {
   node_ = node;
   vehicle_info_ = vehicle_info;
+  vehicle_model_ = vehicle_kinematics::create_vehicle_model(*node);
   params_ = params.obstacle_stop;
 
   tf_buffer_ = std::make_unique<autoware::agnocast_wrapper::Buffer>(node_->get_clock());
@@ -151,7 +153,7 @@ bool MrmObstacleStopPlanner::is_obstacle_detected(const TrajectoryPoints & traj_
   debug_data_.trajectory_shape = get_trajectory_shape(
     traj_points, odom_.pose.pose, vehicle_info_, odom_.twist.twist.linear.x,
     accel_.accel.accel.linear.x, params_.nominal_stopping_decel, params_.stopping_jerk,
-    params_.stop_margin, params_.lateral_margin, params_.longitudinal_margin);
+    params_.stop_margin, params_.lateral_margin, params_.longitudinal_margin, *vehicle_model_);
   const auto collision_point_pcd = check_pointcloud(traj_points);
   update_collision_points_buffer(collision_points_buffer_.pcd, traj_points, collision_point_pcd);
   const auto collision_point_objects = check_predicted_objects(traj_points);

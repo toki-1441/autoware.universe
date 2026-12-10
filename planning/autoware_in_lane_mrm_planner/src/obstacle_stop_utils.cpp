@@ -17,7 +17,7 @@
 #include <autoware/motion_utils/distance/distance.hpp>
 #include <autoware/motion_utils/trajectory/interpolation.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
-#include <autoware/vehicle_kinematics/ackermann.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_polygon_utils.hpp>
 #include <autoware_utils/transform/transforms.hpp>
 #include <range/v3/view.hpp>
@@ -66,6 +66,15 @@ double get_detection_length(
 TrajectoryPoints extend_trajectory(
   const TrajectoryPoints & trajectory_points, const double length, const double wheelbase_length)
 {
+  const vehicle_kinematics::AckermannModel model{
+    vehicle_kinematics::AckermannParams{wheelbase_length}};
+  return extend_trajectory(trajectory_points, length, model);
+}
+
+TrajectoryPoints extend_trajectory(
+  const TrajectoryPoints & trajectory_points, const double length,
+  const vehicle_kinematics::VehicleModel & model)
+{
   if (length < 1e-3 || trajectory_points.empty()) return trajectory_points;
 
   const auto & last_p = trajectory_points.back();
@@ -74,13 +83,12 @@ TrajectoryPoints extend_trajectory(
   const auto lookback_pose = autoware::motion_utils::calcLongitudinalOffsetPose(
     trajectory_points, trajectory_points.size() - 1, -1.0 * lookback_distance);
 
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase_length};
   auto steering_angle = 0.0;
   if (lookback_pose) {
     const auto lookback_yaw = tf2::getYaw(lookback_pose.value().orientation);
     const auto delta_yaw = autoware_utils_geometry::normalize_radian(yaw_last - lookback_yaw);
     const auto k = delta_yaw / lookback_distance;
-    steering_angle = autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, k);
+    steering_angle = model.steer_angle_from_curvature(k);
   }
 
   if (std::abs(steering_angle) < 1e-3) {
@@ -91,8 +99,7 @@ TrajectoryPoints extend_trajectory(
     return extended_trajectory;
   }
 
-  const auto turn_radius = autoware::vehicle_kinematics::turning_radius_from_steer_angle(
-    kinematics_params, steering_angle);
+  const auto turn_radius = model.turning_radius_from_steer_angle(steering_angle);
   const auto yaw = tf2::getYaw(last_p.pose.orientation);
 
   constexpr double step = 0.5;
@@ -118,6 +125,19 @@ TrajectoryShape get_trajectory_shape(
   const double ego_accel, const double decel, const double jerk, const double stop_margin,
   const double lateral_margin, const double longitudinal_margin)
 {
+  const auto model = vehicle_kinematics::create_vehicle_model(vehicle_info);
+  return get_trajectory_shape(
+    trajectory_points, ego_pose, vehicle_info, ego_vel, ego_accel, decel, jerk, stop_margin,
+    lateral_margin, longitudinal_margin, *model);
+}
+
+TrajectoryShape get_trajectory_shape(
+  const TrajectoryPoints & trajectory_points, const geometry_msgs::msg::Pose & ego_pose,
+  const autoware::vehicle_info_utils::VehicleInfo & vehicle_info, const double ego_vel,
+  const double ego_accel, const double decel, const double jerk, const double stop_margin,
+  const double lateral_margin, const double longitudinal_margin,
+  const vehicle_kinematics::VehicleModel & model)
+{
   const auto offset_pose =
     autoware_utils::calc_offset_pose(ego_pose, vehicle_info.max_longitudinal_offset_m, 0, 0);
   auto start_idx =
@@ -136,7 +156,7 @@ TrajectoryShape get_trajectory_shape(
       return autoware::motion_utils::cropForwardPoints(
         trajectory_points, ego_pose.position, start_idx, detection_length);
     }
-    return extend_trajectory(trajectory_points, stop_margin, vehicle_info.wheel_base_m);
+    return extend_trajectory(trajectory_points, stop_margin, model);
   });
 
   autoware_utils_geometry::LineString2d ls_front_right;

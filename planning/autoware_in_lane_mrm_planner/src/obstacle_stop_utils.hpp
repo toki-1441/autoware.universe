@@ -15,6 +15,7 @@
 #ifndef OBSTACLE_STOP_UTILS_HPP_
 #define OBSTACLE_STOP_UTILS_HPP_
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_utils_geometry/boost_geometry.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info.hpp>
 
@@ -136,11 +137,23 @@ struct DebugData
 
 void trim_trajectory_and_remove_duplicates(TrajectoryPoints & trajectory_points);
 
+TrajectoryPoints extend_trajectory(
+  const TrajectoryPoints & trajectory_points, double length, double wheelbase_length);
+TrajectoryPoints extend_trajectory(
+  const TrajectoryPoints & trajectory_points, double length,
+  const vehicle_kinematics::VehicleModel & model);
+
 TrajectoryShape get_trajectory_shape(
   const TrajectoryPoints & trajectory_points, const geometry_msgs::msg::Pose & ego_pose,
   const autoware::vehicle_info_utils::VehicleInfo & vehicle_info, const double ego_vel,
   const double ego_accel, const double decel, const double jerk, const double stop_margin,
   const double lateral_margin = 0.0, const double longitudinal_margin = 0.0);
+TrajectoryShape get_trajectory_shape(
+  const TrajectoryPoints & trajectory_points, const geometry_msgs::msg::Pose & ego_pose,
+  const autoware::vehicle_info_utils::VehicleInfo & vehicle_info, const double ego_vel,
+  const double ego_accel, const double decel, const double jerk, const double stop_margin,
+  const double lateral_margin, const double longitudinal_margin,
+  const vehicle_kinematics::VehicleModel & model);
 
 void filter_objects_by_type(
   PredictedObjects & objects, const std::vector<std::string> & object_type_strings);

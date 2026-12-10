@@ -83,6 +83,7 @@ private:
 
   autoware::agnocast_wrapper::Node * node_{nullptr};
   VehicleInfo vehicle_info_;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   ObstacleStopParams params_;
 
   Odometry odom_;

@@ -53,6 +53,9 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_lib
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model ${PROJECT_NAME}_lib)
   find_package(ament_cmake_ros REQUIRED)
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}
