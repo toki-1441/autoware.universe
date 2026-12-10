@@ -175,6 +175,30 @@ getFirstPointInsidePolygonsByFootprint(
   const InterpolatedPathInfo & interpolated_path_info,
   const autoware_utils::LinearRing2d & footprint, const double vehicle_length)
 {
+  return getFirstPointInsidePolygonsByFootprint(
+    polygons, interpolated_path_info,
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, vehicle_length);
+}
+
+std::optional<std::pair<
+  size_t /* the index of interpolated PathPoint*/, size_t /* the index of corresponding Polygon */>>
+getFirstPointInsidePolygonsByFootprint(
+  const std::vector<lanelet::CompoundPolygon3d> & polygons,
+  const InterpolatedPathInfo & interpolated_path_info,
+  const vehicle_kinematics::VehicleModel & model, const double vehicle_length)
+{
+  return getFirstPointInsidePolygonsByFootprint(
+    polygons, interpolated_path_info, model.footprints(vehicle_kinematics::State{}),
+    vehicle_length);
+}
+
+std::optional<std::pair<
+  size_t /* the index of interpolated PathPoint*/, size_t /* the index of corresponding Polygon */>>
+getFirstPointInsidePolygonsByFootprint(
+  const std::vector<lanelet::CompoundPolygon3d> & polygons,
+  const InterpolatedPathInfo & interpolated_path_info,
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double vehicle_length)
+{
   const auto & path_ip = interpolated_path_info.path;
   const auto [lane_start, lane_end] = interpolated_path_info.lane_id_interval.value();
   const size_t vehicle_length_idx = static_cast<size_t>(vehicle_length / interpolated_path_info.ds);
@@ -183,11 +207,19 @@ getFirstPointInsidePolygonsByFootprint(
 
   for (size_t i = start; i <= lane_end; ++i) {
     const auto & pose = path_ip.points.at(i).point.pose;
-    const auto path_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(pose));
+    auto path_footprints = footprints;
+    const auto transform = autoware_utils::pose2transform(pose);
+    for (auto & footprint : path_footprints) {
+      footprint.outer() = autoware_utils::transform_vector(footprint.outer(), transform);
+      for (auto & inner : footprint.inners()) {
+        inner = autoware_utils::transform_vector(inner, transform);
+      }
+    }
     for (size_t j = 0; j < polygons.size(); ++j) {
       const auto area_2d = lanelet::utils::to2D(polygons.at(j)).basicPolygon();
-      const bool is_in_polygon = bg::intersects(area_2d, path_footprint);
+      const bool is_in_polygon = std::any_of(
+        path_footprints.begin(), path_footprints.end(),
+        [&](const auto & footprint) { return bg::intersects(area_2d, footprint); });
       if (is_in_polygon) {
         return std::make_optional<std::pair<size_t, size_t>>(i, j);
       }

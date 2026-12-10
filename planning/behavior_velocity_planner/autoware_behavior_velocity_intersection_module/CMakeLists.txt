@@ -40,6 +40,8 @@ target_link_libraries(${PROJECT_NAME}
 ament_auto_package(INSTALL_TO_SHARE config test_data)
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model model_test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
   find_package(ament_cmake_ros REQUIRED)
   ament_auto_find_test_dependencies()
 

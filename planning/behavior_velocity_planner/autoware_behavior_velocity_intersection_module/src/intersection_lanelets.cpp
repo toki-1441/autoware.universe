@@ -19,6 +19,7 @@
 #include <lanelet2_core/LaneletMap.h>
 
 #include <string>
+#include <vector>
 
 namespace autoware::behavior_velocity_planner
 {
@@ -27,11 +28,20 @@ void IntersectionLanelets::update(
   const bool is_prioritized, const InterpolatedPathInfo & interpolated_path_info,
   const autoware_utils::LinearRing2d & footprint, const double vehicle_length)
 {
+  update(
+    is_prioritized, interpolated_path_info,
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, vehicle_length);
+}
+
+void IntersectionLanelets::update(
+  const bool is_prioritized, const InterpolatedPathInfo & interpolated_path_info,
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double vehicle_length)
+{
   is_prioritized_ = is_prioritized;
   // find the first conflicting/detection area polygon intersecting the path
   if (!first_conflicting_area_) {
     auto first = util::getFirstPointInsidePolygonsByFootprint(
-      conflicting_area_, interpolated_path_info, footprint, vehicle_length);
+      conflicting_area_, interpolated_path_info, footprints, vehicle_length);
     if (first) {
       first_conflicting_lane_ = conflicting_.at(first.value().second);
       first_conflicting_area_ = conflicting_area_.at(first.value().second);
@@ -39,7 +49,7 @@ void IntersectionLanelets::update(
   }
   if (!first_attention_area_) {
     const auto first = util::getFirstPointInsidePolygonsByFootprint(
-      attention_non_preceding_area_, interpolated_path_info, footprint, vehicle_length);
+      attention_non_preceding_area_, interpolated_path_info, footprints, vehicle_length);
     if (first) {
       first_attention_lane_ = attention_non_preceding_.at(first.value().second);
       first_attention_area_ = attention_non_preceding_area_.at(first.value().second);

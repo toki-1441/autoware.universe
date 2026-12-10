@@ -42,6 +42,9 @@ public:
   void update(
     const bool is_prioritized, const InterpolatedPathInfo & interpolated_path_info,
     const autoware_utils::LinearRing2d & footprint, const double vehicle_length);
+  void update(
+    const bool is_prioritized, const InterpolatedPathInfo & interpolated_path_info,
+    const std::vector<autoware_utils::Polygon2d> & footprints, const double vehicle_length);
 
   const lanelet::ConstLanelets & attention() const
   {

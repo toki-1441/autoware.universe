@@ -53,7 +53,7 @@ Result<IntersectionModule::BasicData, InternalError> IntersectionModule::prepare
   const auto routing_graph_ptr = planner_data_->route_handler_->getRoutingGraphPtr();
   const auto & assigned_lanelet = lanelet_map_ptr->laneletLayer.get(lane_id_);
   const double baselink2front = planner_data_->vehicle_info_.max_longitudinal_offset_m;
-  const auto footprint = planner_data_->vehicle_info_.createFootprint(0.0, 0.0);
+  const auto footprint = vehicle_model_for_footprints_->footprints(vehicle_kinematics::State{});
   const auto & current_pose = planner_data_->current_odometry->pose;
 
   // ==========================================================================================
