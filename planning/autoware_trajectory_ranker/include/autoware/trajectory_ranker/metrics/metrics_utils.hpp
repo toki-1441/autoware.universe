@@ -15,6 +15,7 @@
 #ifndef AUTOWARE__TRAJECTORY_RANKER__METRICS__METRICS_UTILS_HPP_
 #define AUTOWARE__TRAJECTORY_RANKER__METRICS__METRICS_UTILS_HPP_
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
 #include <autoware_perception_msgs/msg/predicted_objects.hpp>
@@ -78,6 +79,9 @@ float pure_pursuit(const std::shared_ptr<TrajectoryPoints> & points, const Pose 
  */
 float steer_command(
   const std::shared_ptr<TrajectoryPoints> & points, const Pose & ego_pose, const float wheel_base);
+float steer_command(
+  const std::shared_ptr<TrajectoryPoints> & points, const Pose & ego_pose,
+  const vehicle_kinematics::VehicleModel & model);
 
 /**
  * @brief Calculates minimum time to collision with all predicted objects

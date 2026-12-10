@@ -119,8 +119,15 @@ float pure_pursuit(const std::shared_ptr<TrajectoryPoints> & points, const Pose 
 float steer_command(
   const std::shared_ptr<TrajectoryPoints> & points, const Pose & ego_pose, const float wheel_base)
 {
-  return static_cast<float>(autoware::vehicle_kinematics::steer_angle_from_curvature(
-    autoware::vehicle_kinematics::AckermannParams{wheel_base}, pure_pursuit(points, ego_pose)));
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheel_base}};
+  return steer_command(points, ego_pose, model);
+}
+
+float steer_command(
+  const std::shared_ptr<TrajectoryPoints> & points, const Pose & ego_pose,
+  const vehicle_kinematics::VehicleModel & model)
+{
+  return static_cast<float>(model.steer_angle_from_curvature(pure_pursuit(points, ego_pose)));
 }
 
 float time_to_collision(
