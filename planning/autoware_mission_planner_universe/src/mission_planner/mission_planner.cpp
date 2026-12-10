@@ -18,6 +18,7 @@
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/lanelet2_utils/nn_search.hpp>
 #include <autoware/mission_planner_universe/service_utils.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/math/unit_conversion.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
@@ -100,7 +101,8 @@ MissionPlanner::MissionPlanner(const rclcpp::NodeOptions & options)
   default_planner_param.allow_area = declare_parameter<bool>("allow_area", false);
 
   const auto vehicle_info = autoware::vehicle_info_utils::VehicleInfoUtils(*this).getVehicleInfo();
-  planner_ = std::make_shared<lanelet2::DefaultPlanner>(default_planner_param, vehicle_info);
+  planner_ = std::make_shared<lanelet2::DefaultPlanner>(
+    default_planner_param, vehicle_info, vehicle_kinematics::create_vehicle_model(*this));
 
   const auto durable_qos = rclcpp::QoS(1).transient_local();
   sub_odometry_ = create_subscription<Odometry>(
@@ -646,9 +648,9 @@ LaneletRoute MissionPlanner::create_route(
   if (plan_result.warning_message) {
     RCLCPP_WARN(get_logger(), "%s", plan_result.warning_message->c_str());
   }
-  if (plan_result.goal_footprint) {
+  if (plan_result.goal_footprints) {
     pub_goal_footprint_marker_->publish(
-      lanelet2::DefaultPlanner::visualize_debug_footprint(*plan_result.goal_footprint));
+      lanelet2::DefaultPlanner::visualize_debug_footprints(*plan_result.goal_footprints));
   }
   LaneletRoute route = plan_result.route;
   route.header.stamp = header.stamp;
