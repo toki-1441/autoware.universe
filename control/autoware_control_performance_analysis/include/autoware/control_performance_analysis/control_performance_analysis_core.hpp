@@ -22,6 +22,7 @@
 #include "autoware_control_performance_analysis/msg/float_stamped.hpp"
 
 #include <Eigen/Core>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <rclcpp/time.hpp>
 
 #include <autoware_control_msgs/msg/control.hpp>
@@ -69,6 +70,8 @@ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   ControlPerformanceAnalysisCore();
   explicit ControlPerformanceAnalysisCore(Params & p);
+  ControlPerformanceAnalysisCore(
+    Params & p, std::shared_ptr<const vehicle_kinematics::VehicleModel> model);
 
   // Setters
   void setCurrentPose(const Pose & msg);
@@ -88,9 +91,12 @@ public:
   // Getters
   bool isDataReady() const;
   bool calculateErrorVars();
+  bool calculateErrorVars(const vehicle_kinematics::VehicleModel & model);
   bool calculateDrivingVars();
+  bool calculateDrivingVars(const vehicle_kinematics::VehicleModel & model);
   Pose getPrevWPPose() const;  // It is not used!
   std::pair<bool, Pose> calculateClosestPose();
+  std::pair<bool, Pose> calculateClosestPose(const vehicle_kinematics::VehicleModel & model);
 
   // Output variables
   ErrorStamped error_vars;
@@ -98,6 +104,7 @@ public:
 
 private:
   Params p_;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
 
   // Variables Received Outside
   std::shared_ptr<autoware_planning_msgs::msg::Trajectory> current_trajectory_ptr_;

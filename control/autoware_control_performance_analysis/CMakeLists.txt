@@ -62,6 +62,12 @@ rclcpp_components_register_node(
         EXECUTABLE ${PROJECT_NAME}_node
 )
 
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model control_performance_analysis_core)
+endif()
+
 ament_auto_package(
         INSTALL_TO_SHARE
         launch

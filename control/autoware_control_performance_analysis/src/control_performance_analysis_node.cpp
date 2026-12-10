@@ -17,6 +17,7 @@
 #include "autoware_control_performance_analysis/msg/driving_monitor_stamped.hpp"
 #include "autoware_control_performance_analysis/msg/error_stamped.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
 #include <memory>
@@ -50,7 +51,8 @@ ControlPerformanceAnalysisNode::ControlPerformanceAnalysisNode(
   param_.lpf_gain_ = declare_parameter<double>("low_pass_filter_gain");
 
   // Prepare error computation class with the wheelbase parameter.
-  control_performance_core_ptr_ = std::make_unique<ControlPerformanceAnalysisCore>(param_);
+  control_performance_core_ptr_ = std::make_unique<ControlPerformanceAnalysisCore>(
+    param_, vehicle_kinematics::create_vehicle_model(*this));
 
   // Subscribers.
   sub_trajectory_ = create_subscription<Trajectory>(
