@@ -18,6 +18,7 @@
 #include "scene.hpp"
 
 #include <autoware/behavior_velocity_planner_common/experimental/plugin_wrapper.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 
 #include <functional>
 #include <memory>
@@ -40,6 +41,7 @@ public:
   }
 
 private:
+  std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> vehicle_model_{};
   PlannerParam planner_param_;
 
   void launchNewModules(

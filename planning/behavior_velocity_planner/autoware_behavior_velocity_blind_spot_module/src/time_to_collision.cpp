@@ -14,6 +14,7 @@
 
 #include "autoware/behavior_velocity_blind_spot_module/time_to_collision.hpp"
 
+#include <autoware/behavior_velocity_blind_spot_module/footprints.hpp>
 #include <autoware/behavior_velocity_planner_common/utilization/trajectory_utils.hpp>  // for smoothPath
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
 #include <autoware/object_recognition_utils/predicted_path_utils.hpp>
@@ -120,15 +121,23 @@ std::optional<std::pair<double, double>> compute_time_interval_for_passing_line(
   const autoware_utils_geometry::LinearRing2d & footprint, const lanelet::ConstLineString3d & line1,
   const lanelet::ConstLineString3d & line2)
 {
+  return compute_time_interval_for_passing_line(
+    future_positions, std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}},
+    line1, line2);
+}
+
+std::optional<std::pair<double, double>> compute_time_interval_for_passing_line(
+  const std::vector<FuturePosition> & future_positions,
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const lanelet::ConstLineString3d & line1, const lanelet::ConstLineString3d & line2)
+{
   // search forward
   std::optional<double> entry_time{};
   for (const auto & [path_point, time] : future_positions) {
     const auto & base_pose = path_point.point.pose;
-    const auto path_point_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(base_pose));
     if (
-      boost::geometry::intersects(
-        path_point_footprint, lanelet::utils::to2D(line1).basicLineString())) {
+      footprints_intersect_line(
+        footprints, base_pose, lanelet::utils::to2D(line1).basicLineString())) {
       entry_time = time;
       break;
     }
@@ -141,11 +150,9 @@ std::optional<std::pair<double, double>> compute_time_interval_for_passing_line(
   std::optional<double> exit_time{};
   for (const auto & [path_point, time] : future_positions | ranges::views::reverse) {
     const auto & base_pose = path_point.point.pose;
-    const auto path_point_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(base_pose));
     if (
-      boost::geometry::intersects(
-        path_point_footprint, lanelet::utils::to2D(line2).basicLineString())) {
+      footprints_intersect_line(
+        footprints, base_pose, lanelet::utils::to2D(line2).basicLineString())) {
       exit_time = time;
       break;
     }

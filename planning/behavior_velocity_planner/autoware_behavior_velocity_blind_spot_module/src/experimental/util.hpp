@@ -18,6 +18,7 @@
 #include <autoware/lanelet2_utils/intersection.hpp>
 #include <autoware/route_handler/route_handler.hpp>
 #include <autoware/trajectory/path_point_with_lane_id.hpp>
+#include <autoware_utils/geometry/boost_geometry.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 
 // #include <lanelet2_core/primitives/Lanelet.h>
@@ -90,6 +91,12 @@ std::optional<lanelet::ConstLanelet> generate_ego_path_polygon(
 std::optional<StopLinePositions> generate_stop_points(
   const autoware_utils::LinearRing2d & footprint, const double ego_length, const double ego_s,
   const lanelet::ConstLanelet & intersection_lanelet,
+  const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
+  const double braking_distance, const double critical_stopline_margin, Trajectory & path);
+
+std::optional<StopLinePositions> generate_stop_points(
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double ego_length,
+  const double ego_s, const lanelet::ConstLanelet & intersection_lanelet,
   const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
   const double braking_distance, const double critical_stopline_margin, Trajectory & path);
 }  // namespace autoware::behavior_velocity_planner::experimental

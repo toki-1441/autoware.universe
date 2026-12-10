@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <autoware/behavior_velocity_blind_spot_module/footprints.hpp>
 #include <autoware/behavior_velocity_blind_spot_module/util.hpp>
 #include <autoware/behavior_velocity_planner_common/utilization/boost_geometry_helper.hpp>
 #include <autoware/behavior_velocity_planner_common/utilization/path_utilization.hpp>
@@ -636,6 +637,23 @@ std::optional<StopPoints> generate_stop_points(
   const double ego_nearest_yaw_threshold,
   autoware_internal_planning_msgs::msg::PathWithLaneId * path)
 {
+  return generate_stop_points(
+    interpolated_path_info,
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, ego_length,
+    intersection_lanelet, virtual_ego_straight_path_after_turning, current_pose, braking_distance,
+    critical_stopline_margin, ego_nearest_dist_threshold, ego_nearest_yaw_threshold, path);
+}
+
+std::optional<StopPoints> generate_stop_points(
+  const InterpolatedPathInfo & interpolated_path_info,
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double ego_length,
+  const lanelet::ConstLanelet & intersection_lanelet,
+  const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
+  const geometry_msgs::msg::Pose & current_pose, const double braking_distance,
+  const double critical_stopline_margin, const double ego_nearest_dist_threshold,
+  const double ego_nearest_yaw_threshold,
+  autoware_internal_planning_msgs::msg::PathWithLaneId * path)
+{
   const lanelet::ConstLineString3d traffic_light_stop_line{
     lanelet::InvalId, lanelet::Points3d{
                         autoware::experimental::lanelet2_utils::remove_const(
@@ -651,10 +669,8 @@ std::optional<StopPoints> generate_stop_points(
   std::optional<size_t> default_stopline_ip{};
   for (unsigned i = start; i <= end; ++i) {
     const auto & base_pose = interpolated_path_info.path.points.at(i).point.pose;
-    const auto path_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(base_pose));
     const auto intersect_entry_line =
-      boost::geometry::intersects(traffic_light_stop_line_2d, path_footprint);
+      footprints_intersect_line(footprints, base_pose, traffic_light_stop_line_2d);
     // already over the line, so skip
     if (i == start && intersect_entry_line) {
       break;
@@ -671,10 +687,8 @@ std::optional<StopPoints> generate_stop_points(
   const auto second_start = default_stopline_ip.value_or(start);
   for (unsigned i = second_start; i <= end; ++i) {
     const auto & base_pose = interpolated_path_info.path.points.at(i).point.pose;
-    const auto path_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(base_pose));
     const auto intersect_line =
-      boost::geometry::intersects(virtual_ego_straight_path_after_turning_2d, path_footprint);
+      footprints_intersect_line(footprints, base_pose, virtual_ego_straight_path_after_turning_2d);
     // already over the line, so skip
     if (i == second_start && intersect_line) {
       break;

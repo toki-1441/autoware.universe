@@ -18,6 +18,7 @@
 #include "autoware_utils_geometry/boost_geometry.hpp"
 
 #include <autoware/behavior_velocity_planner_common/planner_data.hpp>
+#include <autoware_utils/geometry/boost_geometry.hpp>
 
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
 #include <autoware_internal_planning_msgs/msg/safety_factor.hpp>
@@ -57,6 +58,11 @@ std::optional<std::pair<double, double>> compute_time_interval_for_passing_line(
   const std::vector<FuturePosition> & future_positions,
   const autoware_utils_geometry::LinearRing2d & footprint, const lanelet::ConstLineString3d & line1,
   const lanelet::ConstLineString3d & line2);
+
+std::optional<std::pair<double, double>> compute_time_interval_for_passing_line(
+  const std::vector<FuturePosition> & future_positions,
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const lanelet::ConstLineString3d & line1, const lanelet::ConstLineString3d & line2);
 
 /**
  * @brief compute the time interval in which the `object` along the predicted path enters the

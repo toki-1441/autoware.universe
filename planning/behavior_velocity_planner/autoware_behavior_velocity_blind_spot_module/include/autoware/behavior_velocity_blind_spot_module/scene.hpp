@@ -21,6 +21,7 @@
 #include <autoware/behavior_velocity_planner_common/utilization/state_machine.hpp>
 #include <autoware/behavior_velocity_rtc_interface/scene_module_interface_with_rtc.hpp>
 #include <autoware/lanelet2_utils/intersection.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_perception_msgs/msg/predicted_objects.hpp>
@@ -68,6 +69,11 @@ using TurnDirection = autoware::experimental::lanelet2_utils::TurnDirection;
 class BlindSpotModule : public SceneModuleInterfaceWithRTC
 {
 public:
+  void setVehicleModel(std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> model)
+  {
+    vehicle_model_ = model;
+  }
+
   struct DebugData
   {
     std::optional<geometry_msgs::msg::Pose> virtual_wall_pose{std::nullopt};
@@ -100,6 +106,7 @@ public:
   std::vector<autoware::motion_utils::VirtualWall> createVirtualWalls() override;
 
 private:
+  std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> vehicle_model_{};
   // const variables
   const int64_t lane_id_;
   const PlannerParam planner_param_;

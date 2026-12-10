@@ -17,6 +17,7 @@
 
 #include <autoware/behavior_velocity_planner_common/planner_data.hpp>
 #include <autoware/trajectory/path_point_with_lane_id.hpp>
+#include <autoware_utils/geometry/boost_geometry.hpp>
 
 #include <utility>
 #include <vector>
@@ -52,6 +53,11 @@ std::vector<FuturePose> calculate_future_profile(
 std::optional<TimeInterval> compute_passage_time_interval(
   const std::vector<FuturePose> & future_profile,
   const autoware_utils_geometry::LinearRing2d & footprint,
+  const lanelet::ConstLineString3d & entry_line, const lanelet::ConstLineString3d & exit_line);
+
+std::optional<TimeInterval> compute_passage_time_interval(
+  const std::vector<FuturePose> & future_profile,
+  const std::vector<autoware_utils::Polygon2d> & footprints,
   const lanelet::ConstLineString3d & entry_line, const lanelet::ConstLineString3d & exit_line);
 
 /**

@@ -14,6 +14,7 @@
 
 #include "time_to_collision.hpp"
 
+#include <autoware/behavior_velocity_blind_spot_module/footprints.hpp>
 #include <autoware/behavior_velocity_planner_common/utilization/trajectory_utils.hpp>
 #include <autoware/object_recognition_utils/predicted_path_utils.hpp>
 #include <autoware/trajectory/utils/crop.hpp>
@@ -105,14 +106,22 @@ std::optional<TimeInterval> compute_passage_time_interval(
   const autoware_utils_geometry::LinearRing2d & footprint,
   const lanelet::ConstLineString3d & entry_line, const lanelet::ConstLineString3d & exit_line)
 {
+  return compute_passage_time_interval(
+    future_profile, std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}},
+    entry_line, exit_line);
+}
+
+std::optional<TimeInterval> compute_passage_time_interval(
+  const std::vector<FuturePose> & future_profile,
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const lanelet::ConstLineString3d & entry_line, const lanelet::ConstLineString3d & exit_line)
+{
   // search forward
   std::optional<double> entry_time{};
   for (const auto & [pose, time] : future_profile) {
-    const auto path_point_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(pose));
     if (
-      boost::geometry::intersects(
-        path_point_footprint, lanelet::utils::to2D(entry_line).basicLineString())) {
+      footprints_intersect_line(
+        footprints, pose, lanelet::utils::to2D(entry_line).basicLineString())) {
       entry_time = time;
       break;
     }
@@ -124,11 +133,9 @@ std::optional<TimeInterval> compute_passage_time_interval(
   // search backward
   std::optional<double> exit_time{};
   for (const auto & [pose, time] : future_profile | ranges::views::reverse) {
-    const auto path_point_footprint =
-      autoware_utils::transform_vector(footprint, autoware_utils::pose2transform(pose));
     if (
-      boost::geometry::intersects(
-        path_point_footprint, lanelet::utils::to2D(exit_line).basicLineString())) {
+      footprints_intersect_line(
+        footprints, pose, lanelet::utils::to2D(exit_line).basicLineString())) {
       exit_time = time;
       break;
     }

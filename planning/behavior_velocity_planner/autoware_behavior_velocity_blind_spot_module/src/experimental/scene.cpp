@@ -21,6 +21,7 @@
 #include <autoware/behavior_velocity_planner_common/utilization/debug.hpp>
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/trajectory/utils/find_nearest.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <range/v3/all.hpp>
 
 #include <lanelet2_core/geometry/Polygon.h>
@@ -234,15 +235,18 @@ BlindSpotDecision BlindSpotModule::modifyPathVelocityDetail(
     return InternalError{"failed to compute ego predicted trajectory"};
   }
 
+  const auto model =
+    vehicle_model_ ? vehicle_model_
+                   : autoware::vehicle_kinematics::create_vehicle_model(planner_data.vehicle_info_);
+  const auto ego_footprints = model->footprints(autoware::vehicle_kinematics::State{});
   const auto & first_line = (turn_direction_ == TurnDirection::Left)
                               ? *virtual_ego_straight_path_after_turning
                               : virtual_blind_lane_boundary_after_turning;
   const auto & second_line = (turn_direction_ == TurnDirection::Left)
                                ? virtual_blind_lane_boundary_after_turning
                                : *virtual_ego_straight_path_after_turning;
-  const auto ego_passage_interval = compute_passage_time_interval(
-    ego_future_profile, planner_data.vehicle_info_.createFootprint(0.0, 0.0), first_line,
-    second_line);
+  const auto ego_passage_interval =
+    compute_passage_time_interval(ego_future_profile, ego_footprints, first_line, second_line);
   if (!ego_passage_interval) {
     return InternalError{"failed to compute ego_passage_interval"};
   }
@@ -286,8 +290,8 @@ BlindSpotDecision BlindSpotModule::modifyPathVelocityDetail(
     delay_response_time);
 
   const auto stop_points = generate_stop_points(
-    planner_data.vehicle_info_.createFootprint(), planner_data.vehicle_info_.vehicle_length_m,
-    *ego_s, assigned_lanelet, *virtual_ego_straight_path_after_turning, critical_braking_distance,
+    ego_footprints, planner_data.vehicle_info_.vehicle_length_m, *ego_s, assigned_lanelet,
+    *virtual_ego_straight_path_after_turning, critical_braking_distance,
     planner_param_.critical_stopline_margin, path);
   if (!stop_points) {
     return InternalError{"failed to generate stop_points"};

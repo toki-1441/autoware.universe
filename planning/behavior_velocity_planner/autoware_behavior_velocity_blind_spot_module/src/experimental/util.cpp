@@ -16,6 +16,7 @@
 
 #include "autoware/behavior_velocity_blind_spot_module/util.hpp"
 
+#include <autoware/behavior_velocity_blind_spot_module/footprints.hpp>
 #include <autoware/lanelet2_utils/conversion.hpp>
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/lanelet2_utils/topology.hpp>
@@ -299,6 +300,18 @@ std::optional<StopLinePositions> generate_stop_points(
   const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
   const double braking_distance, const double critical_stopline_margin, Trajectory & path)
 {
+  return generate_stop_points(
+    std::vector<autoware_utils::Polygon2d>{autoware_utils::Polygon2d{footprint}}, ego_length, ego_s,
+    intersection_lanelet, virtual_ego_straight_path_after_turning, braking_distance,
+    critical_stopline_margin, path);
+}
+
+std::optional<StopLinePositions> generate_stop_points(
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double ego_length,
+  const double ego_s, const lanelet::ConstLanelet & intersection_lanelet,
+  const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
+  const double braking_distance, const double critical_stopline_margin, Trajectory & path)
+{
   StopLinePositions stop_line_positions;
 
   const lanelet::BasicLineString2d traffic_light_stop_line{
@@ -324,10 +337,8 @@ std::optional<StopLinePositions> generate_stop_points(
       break;
     }
 
-    const auto path_footprint = autoware_utils::transform_vector(
-      footprint, autoware_utils::pose2transform(path.compute(s).point.pose));
     const auto intersect_entry_line =
-      boost::geometry::intersects(traffic_light_stop_line, path_footprint);
+      footprints_intersect_line(footprints, path.compute(s).point.pose, traffic_light_stop_line);
 
     if (intersect_entry_line) {
       if (s > start) {
@@ -350,10 +361,8 @@ std::optional<StopLinePositions> generate_stop_points(
       break;
     }
 
-    const auto path_footprint = autoware_utils::transform_vector(
-      footprint, autoware_utils::pose2transform(path.compute(s).point.pose));
-    const auto intersect_line =
-      boost::geometry::intersects(virtual_ego_straight_path_after_turning_2d, path_footprint);
+    const auto intersect_line = footprints_intersect_line(
+      footprints, path.compute(s).point.pose, virtual_ego_straight_path_after_turning_2d);
 
     if (intersect_line) {
       if (s > second_start) {

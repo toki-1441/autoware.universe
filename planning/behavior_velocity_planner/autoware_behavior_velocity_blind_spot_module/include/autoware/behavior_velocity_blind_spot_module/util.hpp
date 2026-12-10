@@ -17,6 +17,7 @@
 
 #include <autoware/lanelet2_utils/intersection.hpp>
 #include <autoware/route_handler/route_handler.hpp>
+#include <autoware_utils/geometry/boost_geometry.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
@@ -148,6 +149,16 @@ struct StopPoints
 std::optional<StopPoints> generate_stop_points(
   const InterpolatedPathInfo & interpolated_path_info,
   const autoware_utils::LinearRing2d & footprint, const double ego_length,
+  const lanelet::ConstLanelet & intersection_lanelet,
+  const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
+  const geometry_msgs::msg::Pose & current_pose, const double braking_distance,
+  const double critical_stopline_margin, const double ego_nearest_dist_threshold,
+  const double ego_nearest_yaw_threshold,
+  autoware_internal_planning_msgs::msg::PathWithLaneId * path);
+
+std::optional<StopPoints> generate_stop_points(
+  const InterpolatedPathInfo & interpolated_path_info,
+  const std::vector<autoware_utils::Polygon2d> & footprints, const double ego_length,
   const lanelet::ConstLanelet & intersection_lanelet,
   const lanelet::ConstLineString3d & virtual_ego_straight_path_after_turning,
   const geometry_msgs::msg::Pose & current_pose, const double braking_distance,

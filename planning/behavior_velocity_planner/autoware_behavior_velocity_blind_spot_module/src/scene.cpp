@@ -22,6 +22,7 @@
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
 #include <autoware/object_recognition_utils/predicted_path_utils.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils_geometry/boost_geometry.hpp>
 
 #include <std_msgs/msg/string.hpp>
@@ -181,6 +182,11 @@ BlindSpotDecision BlindSpotModule::modifyPathVelocityDetail(PathWithLaneId * pat
     return InternalError{"failed to compute ego predicted trajectory"};
   }
 
+  const auto model =
+    vehicle_model_
+      ? vehicle_model_
+      : autoware::vehicle_kinematics::create_vehicle_model(planner_data_->vehicle_info_);
+  const auto ego_footprints = model->footprints(autoware::vehicle_kinematics::State{});
   const auto & first_line = (turn_direction_ == TurnDirection::Left)
                               ? virtual_ego_straight_path_after_turning
                               : virtual_blind_lane_boundary_after_turning;
@@ -188,8 +194,7 @@ BlindSpotDecision BlindSpotModule::modifyPathVelocityDetail(PathWithLaneId * pat
                                ? virtual_blind_lane_boundary_after_turning
                                : virtual_ego_straight_path_after_turning;
   const auto ego_passage_time_interval_opt = compute_time_interval_for_passing_line(
-    ego_future_profile, planner_data_->vehicle_info_.createFootprint(0.0, 0.0), first_line,
-    second_line);
+    ego_future_profile, ego_footprints, first_line, second_line);
   if (!ego_passage_time_interval_opt) {
     return InternalError{"failed to compute time interval for ego passing conflict area"};
   }
@@ -226,11 +231,11 @@ BlindSpotDecision BlindSpotModule::modifyPathVelocityDetail(PathWithLaneId * pat
     planner_param_.brake.critical.jerk, delay_response_time);
 
   const auto stop_points_opt = generate_stop_points(
-    interpolated_path_info, planner_data_->vehicle_info_.createFootprint(0.0, 0.0),
-    planner_data_->vehicle_info_.vehicle_length_m, assigned_lanelet,
-    virtual_ego_straight_path_after_turning, planner_data_->current_odometry->pose,
-    critical_braking_distance, planner_param_.critical_stopline_margin,
-    planner_data_->ego_nearest_dist_threshold, planner_data_->ego_nearest_yaw_threshold, path);
+    interpolated_path_info, ego_footprints, planner_data_->vehicle_info_.vehicle_length_m,
+    assigned_lanelet, virtual_ego_straight_path_after_turning,
+    planner_data_->current_odometry->pose, critical_braking_distance,
+    planner_param_.critical_stopline_margin, planner_data_->ego_nearest_dist_threshold,
+    planner_data_->ego_nearest_yaw_threshold, path);
   if (!stop_points_opt) {
     return InternalError{"failed to generate stop points"};
   }
