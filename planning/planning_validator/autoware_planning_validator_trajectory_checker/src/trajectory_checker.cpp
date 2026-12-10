@@ -18,6 +18,7 @@
 
 #include <autoware/motion_utils/trajectory/interpolation.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/ros/parameter.hpp>
 #include <autoware_utils/ros/update_param.hpp>
@@ -42,6 +43,7 @@ void TrajectoryChecker::init(
   logger_ = node.get_logger();
 
   context_ = context;
+  vehicle_model_ = vehicle_kinematics::create_vehicle_model(node);
 
   setup_parameters(node);
 
@@ -402,10 +404,12 @@ bool TrajectoryChecker::check_valid_steering()
   const auto & data = context_->data;
   auto & status = context_->validation_status;
   const auto & trajectory = *data->resampled_current_trajectory;
-  const auto vehicle_wheel_base_m = context_->vehicle_info.wheel_base_m;
+  const auto model = vehicle_model_
+                       ? vehicle_model_
+                       : vehicle_kinematics::create_vehicle_model(context_->vehicle_info);
 
   const auto [max_steering, i] =
-    trajectory_checker_utils::calcMaxSteeringAngles(trajectory, vehicle_wheel_base_m);
+    trajectory_checker_utils::calcMaxSteeringAngles(trajectory, *model);
   status->max_steering = max_steering;
 
   if (max_steering > params_.steering.threshold) {
@@ -426,10 +430,12 @@ bool TrajectoryChecker::check_valid_steering_rate()
   const auto & data = context_->data;
   auto & status = context_->validation_status;
   const auto & trajectory = *data->resampled_current_trajectory;
-  const auto vehicle_wheel_base_m = context_->vehicle_info.wheel_base_m;
+  const auto model = vehicle_model_
+                       ? vehicle_model_
+                       : vehicle_kinematics::create_vehicle_model(context_->vehicle_info);
 
   const auto [max_steering_rate, i] =
-    trajectory_checker_utils::calcMaxSteeringRates(trajectory, vehicle_wheel_base_m);
+    trajectory_checker_utils::calcMaxSteeringRates(trajectory, *model);
   status->max_steering_rate = max_steering_rate;
 
   if (max_steering_rate > params_.steering_rate.threshold) {

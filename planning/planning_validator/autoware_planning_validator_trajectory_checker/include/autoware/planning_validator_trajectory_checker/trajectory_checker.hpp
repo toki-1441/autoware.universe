@@ -18,6 +18,7 @@
 #include "autoware/planning_validator_trajectory_checker/parameters.hpp"
 
 #include <autoware/planning_validator/plugin_interface.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <memory>
@@ -55,6 +56,7 @@ public:
   bool check_trajectory_shift();
 
 private:
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   void setup_parameters(autoware::agnocast_wrapper::Node & node);
 
   void set_diag_status(

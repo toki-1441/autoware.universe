@@ -308,25 +308,37 @@ std::pair<double, size_t> calcMaxRelativeAngles(const Trajectory & trajectory)
 }
 
 void calcSteeringAngles(
-  const Trajectory & trajectory, const double wheelbase, std::vector<double> & steering_vector)
+  const Trajectory & trajectory, const vehicle_kinematics::VehicleModel & model,
+  std::vector<double> & steering_vector)
 {
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
-
   std::vector<double> curvature_vector;
   calcCurvature(trajectory, curvature_vector);
 
   steering_vector.clear();
   for (const auto k : curvature_vector) {
-    steering_vector.push_back(
-      autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, k));
+    steering_vector.push_back(model.steer_angle_from_curvature(k));
   }
+}
+
+void calcSteeringAngles(
+  const Trajectory & trajectory, const double wheelbase, std::vector<double> & steering_vector)
+{
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheelbase}};
+  calcSteeringAngles(trajectory, model, steering_vector);
 }
 
 std::pair<double, size_t> calcMaxSteeringAngles(
   const Trajectory & trajectory, const double wheelbase)
 {
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheelbase}};
+  return calcMaxSteeringAngles(trajectory, model);
+}
+
+std::pair<double, size_t> calcMaxSteeringAngles(
+  const Trajectory & trajectory, const vehicle_kinematics::VehicleModel & model)
+{
   std::vector<double> steering_vector;
-  calcSteeringAngles(trajectory, wheelbase, steering_vector);
+  calcSteeringAngles(trajectory, model, steering_vector);
 
   return getAbsMaxValAndIdx(steering_vector);
 }
@@ -334,12 +346,19 @@ std::pair<double, size_t> calcMaxSteeringAngles(
 std::pair<double, size_t> calcMaxSteeringRates(
   const Trajectory & trajectory, const double wheelbase)
 {
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheelbase}};
+  return calcMaxSteeringRates(trajectory, model);
+}
+
+std::pair<double, size_t> calcMaxSteeringRates(
+  const Trajectory & trajectory, const vehicle_kinematics::VehicleModel & model)
+{
   if (trajectory.points.size() < 1) {
     return {0.0, 0};
   }
 
   std::vector<double> steering_vector;
-  calcSteeringAngles(trajectory, wheelbase, steering_vector);
+  calcSteeringAngles(trajectory, model, steering_vector);
 
   double max_steering_rate = 0.0;
   size_t max_index = 0;

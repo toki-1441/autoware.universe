@@ -15,6 +15,7 @@
 #ifndef AUTOWARE__PLANNING_VALIDATOR_TRAJECTORY_CHECKER__UTILS_HPP_
 #define AUTOWARE__PLANNING_VALIDATOR_TRAJECTORY_CHECKER__UTILS_HPP_
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_planning_msgs/msg/trajectory.hpp>
@@ -47,9 +48,13 @@ std::pair<double, size_t> calcMaxRelativeAngles(const Trajectory & trajectory);
 
 std::pair<double, size_t> calcMaxSteeringAngles(
   const Trajectory & trajectory, const double wheelbase);
+std::pair<double, size_t> calcMaxSteeringAngles(
+  const Trajectory & trajectory, const vehicle_kinematics::VehicleModel & model);
 
 std::pair<double, size_t> calcMaxSteeringRates(
   const Trajectory & trajectory, const double wheelbase);
+std::pair<double, size_t> calcMaxSteeringRates(
+  const Trajectory & trajectory, const vehicle_kinematics::VehicleModel & model);
 
 bool checkFinite(const TrajectoryPoint & point);
 
