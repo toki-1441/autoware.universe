@@ -1371,9 +1371,15 @@ std::pair<std::vector<lanelet::ConstPoint3d>, bool> getBoundWithFreeSpaceAreas(
     return std::make_pair(original_bound, false);
   }
 
-  const auto vehicle_polygon = planner_data->parameters.vehicle_info.createFootprint(0.0, ego_pose);
+  const auto model =
+    planner_data->vehicle_model
+      ? planner_data->vehicle_model
+      : vehicle_kinematics::create_vehicle_model(planner_data->parameters.vehicle_info);
+  const auto vehicle_polygons = utils::create_vehicle_footprints(*model, ego_pose);
   const auto is_driving_freespace =
-    !boost::geometry::disjoint(vehicle_polygon, to2D(polygon).basicPolygon());
+    std::any_of(vehicle_polygons.begin(), vehicle_polygons.end(), [&](const auto & footprint) {
+      return !boost::geometry::disjoint(footprint, to2D(polygon).basicPolygon());
+    });
 
   const auto is_clockwise_polygon = boost::geometry::is_valid(to2D(polygon.basicPolygon()));
   const auto is_clockwise_iteration = is_clockwise_polygon ? is_left : !is_left;

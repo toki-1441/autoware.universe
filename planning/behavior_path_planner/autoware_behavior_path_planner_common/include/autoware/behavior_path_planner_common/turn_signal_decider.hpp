@@ -19,6 +19,7 @@
 
 #include <autoware/behavior_path_planner_common/parameters.hpp>
 #include <autoware/behavior_path_planner_common/utils/path_shifter/path_shifter.hpp>
+#include <autoware/behavior_path_planner_common/utils/vehicle_footprints.hpp>
 #include <autoware/route_handler/route_handler.hpp>
 #include <autoware_lanelet2_extension/regulatory_elements/roundabout.hpp>
 #include <autoware_utils/geometry/boost_geometry.hpp>
@@ -98,6 +99,11 @@ struct TurnSignalDebugData
 class TurnSignalDecider
 {
 public:
+  void setVehicleModel(std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+  {
+    vehicle_model_ = std::move(model);
+  }
+
   TurnIndicatorsCommand getTurnSignal(
     const std::shared_ptr<RouteHandler> & route_handler, const PathWithLaneId & path,
     const TurnSignalInfo & turn_signal_info, const Pose & current_pose, const double current_vel,
@@ -336,23 +342,21 @@ private:
     using autoware_utils::transform_vector;
     using boost::geometry::intersects;
 
-    const auto footprint = vehicle_info.createFootprint();
+    const auto model =
+      vehicle_model_ ? vehicle_model_ : vehicle_kinematics::create_vehicle_model(vehicle_info);
+    const auto footprints = model->footprints(vehicle_kinematics::State{});
     const auto start_itr = std::next(path.path.points.begin(), shift_line.start_idx);
     const auto end_itr = std::next(path.path.points.begin(), shift_line.end_idx);
 
-    return std::any_of(start_itr, end_itr, [&footprint, &lanes](const auto & point) {
-      const auto transform = pose2transform(point.point.pose);
-      const auto shifted_vehicle_footprint = transform_vector(footprint, transform);
-
-      auto check_for_vehicle_and_bound_intersection =
-        [&shifted_vehicle_footprint](const auto & lane) {
-          const auto & left_bound = lane.leftBound2d().basicLineString();
-          const auto & right_bound = lane.rightBound2d().basicLineString();
-          return intersects(left_bound, shifted_vehicle_footprint) ||
-                 intersects(right_bound, shifted_vehicle_footprint);
-        };
-
-      return std::any_of(lanes.begin(), lanes.end(), check_for_vehicle_and_bound_intersection);
+    return std::any_of(start_itr, end_itr, [&footprints, &lanes](const auto & point) {
+      const auto shifted_footprints = utils::transform_footprints(footprints, point.point.pose);
+      return std::any_of(
+        shifted_footprints.begin(), shifted_footprints.end(), [&](const auto & polygon) {
+          return std::any_of(lanes.begin(), lanes.end(), [&](const auto & lane) {
+            return intersects(lane.leftBound2d().basicLineString(), polygon) ||
+                   intersects(lane.rightBound2d().basicLineString(), polygon);
+          });
+        });
     });
   };
 
@@ -371,6 +375,7 @@ private:
     const std::shared_ptr<const lanelet::autoware::Roundabout> & roundabout,
     const RouteHandler & route_handler, int max_backward_depth);
 
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_{};
   rclcpp::Logger logger_{
     rclcpp::get_logger("behavior_path_planner").get_child("turn_signal_decider")};
 

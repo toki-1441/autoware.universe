@@ -32,6 +32,8 @@ target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC
 )
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_utilities
     test/test_utils.cpp
     test/test_path_utils.cpp

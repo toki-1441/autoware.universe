@@ -16,6 +16,7 @@
 #define AUTOWARE__BEHAVIOR_PATH_PLANNER_COMMON__UTILS__UTILS_HPP_
 
 #include "autoware/behavior_path_planner_common/data_manager.hpp"
+#include "autoware/behavior_path_planner_common/utils/vehicle_footprints.hpp"
 #include "autoware/motion_utils/trajectory/trajectory.hpp"
 
 #include <autoware/lanelet2_utils/conversion.hpp>
@@ -231,6 +232,10 @@ bool checkCollisionBetweenPathFootprintsAndObjects(
  * @brief Check collision between ego footprints and objects.
  * @return Has collision or not
  */
+bool checkCollisionBetweenFootprintAndObjects(
+  const std::vector<autoware_utils::Polygon2d> & local_vehicle_footprints, const Pose & ego_pose,
+  const PredictedObjects & dynamic_objects, const double margin);
+
 bool checkCollisionBetweenFootprintAndObjects(
   const autoware_utils::LinearRing2d & vehicle_footprint, const Pose & ego_pose,
   const PredictedObjects & dynamic_objects, const double margin);

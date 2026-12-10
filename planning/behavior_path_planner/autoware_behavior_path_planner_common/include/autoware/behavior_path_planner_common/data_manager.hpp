@@ -180,6 +180,7 @@ struct PlannerData
   mutable std::vector<geometry_msgs::msg::Pose> drivable_area_expansion_prev_path_poses{};
   mutable std::vector<double> drivable_area_expansion_prev_curvatures{};
   mutable TurnSignalDecider turn_signal_decider;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model{};
 
   void init_parameters(rclcpp::Node & node)
   {
@@ -189,6 +190,8 @@ struct PlannerData
     // vehicle info
     const auto vehicle_info = autoware::vehicle_info_utils::VehicleInfoUtils(node).getVehicleInfo();
     parameters.vehicle_info = vehicle_info;
+    vehicle_model = vehicle_kinematics::create_vehicle_model(node);
+    turn_signal_decider.setVehicleModel(vehicle_model);
     parameters.vehicle_width = vehicle_info.vehicle_width_m;
     parameters.vehicle_length = vehicle_info.vehicle_length_m;
     parameters.wheel_tread = vehicle_info.wheel_tread_m;
