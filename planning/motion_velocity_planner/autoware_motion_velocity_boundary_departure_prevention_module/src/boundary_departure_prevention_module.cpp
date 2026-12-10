@@ -26,6 +26,7 @@
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
 #include <autoware/trajectory/trajectory_point.hpp>
 #include <autoware/trajectory/utils/closest.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
 #include <magic_enum.hpp>
 #include <range/v3/algorithm.hpp>
@@ -58,6 +59,7 @@ void BoundaryDeparturePreventionModule::init(
   rclcpp::Node & node, [[maybe_unused]] const std::string & module_name)
 {
   node_ptr_ = &node;
+  vehicle_model_ = vehicle_kinematics::create_vehicle_model(node);
   module_name_ = module_name;
   clock_ptr_ = node.get_clock();
   logger_ = node.get_logger();
@@ -407,6 +409,7 @@ BoundaryDeparturePreventionModule::plan_velocities(
   if (!boundary_departure_checker_ptr_) {
     boundary_departure_checker_ptr_ = std::make_unique<UncrossableBoundaryDepartureChecker>(
       node_ptr_->get_clock(), ll_map_ptr, vehicle_info, node_param_.bdc_param, time_keeper_);
+    boundary_departure_checker_ptr_->set_vehicle_model(vehicle_model_);
   }
 
   if (!slow_down_interpolator_ptr_) {

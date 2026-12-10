@@ -19,6 +19,7 @@
 #include "slow_down_interpolator.hpp"
 
 #include <autoware/motion_velocity_planner_common/plugin_module_interface.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <tl/expected.hpp>
 
 #include <fmt/format.h>
@@ -49,6 +50,8 @@ public:
   ~BoundaryDeparturePreventionModule() override { updater_ptr_.reset(); }
 
 private:
+  friend struct BoundaryDepartureModelTestAccess;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   // === Interface and inputs validation ====
   void subscribe_topics(rclcpp::Node & node);
   void publish_topics(rclcpp::Node & node);
