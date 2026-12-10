@@ -37,6 +37,9 @@ endif()
 
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model vehicle_cmd_gate_node)
   ament_add_ros_isolated_gtest(test_vehicle_cmd_gate
     test/src/test_main.cpp
     test/src/test_vehicle_cmd_filter.cpp

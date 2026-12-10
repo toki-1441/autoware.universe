@@ -17,6 +17,7 @@
 #include "autoware_utils/ros/update_param.hpp"
 #include "marker_helper.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <rclcpp/logging.hpp>
 #include <tier4_api_utils/tier4_api_utils.hpp>
 
@@ -145,6 +146,9 @@ VehicleCmdGate::VehicleCmdGate(const rclcpp::NodeOptions & node_options)
 
   // Vehicle Parameter
   const auto vehicle_info = autoware::vehicle_info_utils::VehicleInfoUtils(*this).getVehicleInfo();
+  const auto model = vehicle_kinematics::create_vehicle_model(*this);
+  filter_.setVehicleModel(model);
+  filter_on_transition_.setVehicleModel(model);
   {
     VehicleCmdFilterParam p;
     p.wheel_base = vehicle_info.wheel_base_m;
