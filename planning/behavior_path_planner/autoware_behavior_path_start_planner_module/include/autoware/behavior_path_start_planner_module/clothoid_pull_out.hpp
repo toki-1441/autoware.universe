@@ -22,6 +22,7 @@
 
 #include <autoware/deprecated/boundary_departure_checker/boundary_departure_checker.hpp>
 #include <autoware/route_handler/route_handler.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
 #include <geometry_msgs/msg/point.hpp>
@@ -142,6 +143,10 @@ double calc_necessary_longitudinal_distance(
   const double minimum_radius, const double initial_velocity, const double wheel_base,
   const double max_steer_angle_rate, const PathWithLaneId & centerline_path,
   const geometry_msgs::msg::Pose & start_pose);
+double calc_necessary_longitudinal_distance(
+  const double minimum_radius, const double initial_velocity,
+  const vehicle_kinematics::VehicleModel & model, const double max_steer_angle_rate,
+  const PathWithLaneId & centerline_path, const geometry_msgs::msg::Pose & start_pose);
 
 /**
  * @brief Calculate circular path
@@ -196,11 +201,17 @@ public:
     const std::shared_ptr<const PlannerData> & planner_data,
     PlannerDebugData & planner_debug_data) override;
 
+  std::optional<PullOutPath> plan(
+    const Pose & start_pose, const Pose & goal_pose,
+    const std::shared_ptr<const PlannerData> & planner_data, PlannerDebugData & planner_debug_data,
+    const vehicle_kinematics::VehicleModel & model);
+
   std::shared_ptr<BoundaryDepartureChecker> boundary_departure_checker_;
 
   friend class TestClothoidPullOut;
 
-  // private:
+private:
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
 };
 }  // namespace autoware::behavior_path_planner
 
