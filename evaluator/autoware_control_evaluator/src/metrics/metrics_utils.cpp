@@ -16,13 +16,17 @@
 
 #include "autoware/motion_utils/trajectory/trajectory.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_geometry.hpp>
+#include <autoware_utils/geometry/geometry.hpp>
 
 #include <boost/geometry.hpp>
 
 #include <lanelet2_core/Forward.h>
 
+#include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <vector>
 namespace control_diagnostics
 {
@@ -48,7 +52,52 @@ lanelet::ConstLanelets get_current_lanes(const RouteHandler & route_handler, con
 double calc_distance_to_line(
   const autoware_utils::LinearRing2d & vehicle_footprint, const autoware_utils::LineString2d & line)
 {
-  return boost::geometry::distance(vehicle_footprint, line);
+  autoware_utils::Polygon2d polygon;
+  polygon.outer() = vehicle_footprint;
+  return calc_distance_to_line(std::vector<autoware_utils::Polygon2d>{polygon}, line);
+}
+
+std::vector<autoware_utils::Polygon2d> create_footprints(
+  const autoware::vehicle_kinematics::VehicleModel & model, const Pose & pose)
+{
+  auto polygons = model.footprints(autoware::vehicle_kinematics::State{});
+  const auto transform = autoware_utils::pose2transform(pose);
+  for (auto & polygon : polygons) {
+    polygon.outer() = autoware_utils::transform_vector(polygon.outer(), transform);
+    for (auto & inner : polygon.inners()) {
+      inner = autoware_utils::transform_vector(inner, transform);
+    }
+    boost::geometry::correct(polygon);
+  }
+  return polygons;
+}
+
+std::vector<autoware_utils::Polygon2d> create_footprints(
+  const autoware::vehicle_info_utils::VehicleInfo & info, const Pose & pose)
+{
+  return create_footprints(*autoware::vehicle_kinematics::create_vehicle_model(info), pose);
+}
+
+double calc_distance_to_line(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const autoware_utils::LineString2d & line)
+{
+  double distance = std::numeric_limits<double>::max();
+  for (const auto & footprint : footprints) {
+    distance = std::min(distance, boost::geometry::distance(footprint, line));
+  }
+  return distance;
+}
+
+double calc_distance_to_polygon(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const autoware_utils::Polygon2d & polygon)
+{
+  double distance = std::numeric_limits<double>::max();
+  for (const auto & footprint : footprints) {
+    distance = std::min(distance, boost::geometry::distance(footprint, polygon));
+  }
+  return distance;
 }
 
 bool is_point_left_of_line(const Point & point, const std::vector<Point> & line)

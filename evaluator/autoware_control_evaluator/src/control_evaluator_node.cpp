@@ -21,6 +21,7 @@
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/lanelet2_utils/nn_search.hpp>
 #include <autoware/object_recognition_utils/object_recognition_utils.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_polygon_utils.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <nlohmann/json.hpp>
@@ -78,7 +79,8 @@ std::optional<uint8_t> label_from_string(const std::string & label_name)
 
 ControlEvaluatorNode::ControlEvaluatorNode(const rclcpp::NodeOptions & node_options)
 : Node("control_evaluator", node_options),
-  vehicle_info_(autoware::vehicle_info_utils::VehicleInfoUtils(*this).getVehicleInfo())
+  vehicle_info_(autoware::vehicle_info_utils::VehicleInfoUtils(*this).getVehicleInfo()),
+  vehicle_model_(autoware::vehicle_kinematics::create_vehicle_model(*this))
 {
   using std::placeholders::_1;
 
@@ -304,7 +306,8 @@ void ControlEvaluatorNode::AddBoundaryDistanceMetricMsg(
   const PathWithLaneId & behavior_path, const Pose & ego_pose)
 {
   const auto current_lanelets = metrics::utils::get_current_lanes(route_handler_, ego_pose);
-  const auto current_vehicle_footprint = vehicle_info_.createFootprint(0.0, ego_pose);
+  const auto current_vehicle_footprint =
+    metrics::utils::create_footprints(*vehicle_model_, ego_pose);
 
   if (behavior_path.left_bound.size() >= 1) {
     LineString2d left_boundary;
@@ -612,15 +615,7 @@ void ControlEvaluatorNode::AddObjectMetricMsg(
     return;
   }
 
-  const auto ego_polygon = [&]() -> autoware_utils::Polygon2d {
-    const autoware_utils::LinearRing2d ego_footprint =
-      vehicle_info_.createFootprint(0.0, odom.pose.pose);
-
-    autoware_utils::Polygon2d ego_polygon;
-    ego_polygon.outer() = ego_footprint;
-    bg::correct(ego_polygon);
-    return ego_polygon;
-  }();
+  const auto ego_polygons = metrics::utils::create_footprints(*vehicle_model_, odom.pose.pose);
 
   double minimum_distance = std::numeric_limits<double>::max();
   for (const auto & object : objects.objects) {
@@ -637,7 +632,7 @@ void ControlEvaluatorNode::AddObjectMetricMsg(
     }
 
     const auto object_polygon = autoware_utils::to_polygon2d(object);
-    const auto distance = bg::distance(ego_polygon, object_polygon);
+    const auto distance = metrics::utils::calc_distance_to_polygon(ego_polygons, object_polygon);
     if (distance < minimum_distance) {
       minimum_distance = distance;
     }

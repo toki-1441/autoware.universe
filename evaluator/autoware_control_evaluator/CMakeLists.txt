@@ -18,6 +18,8 @@ autoware_agnocast_wrapper_register_node(control_evaluator_node
 )
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model control_evaluator_node)
   ament_add_ros_isolated_gtest(test_control_evaluator
     test/test_control_evaluator_node.cpp
   )

@@ -16,7 +16,9 @@
 #define AUTOWARE__CONTROL_EVALUATOR__METRICS__METRICS_UTILS_HPP_
 
 #include <autoware/route_handler/route_handler.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_geometry.hpp>
+#include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
 #include <vector>
 namespace control_diagnostics
@@ -54,6 +56,17 @@ double calc_distance_to_line(
  * @param [in] line line
  * @return true if the ego vehicle is on the left side of the lanelet line, false otherwise
  **/
+std::vector<autoware_utils::Polygon2d> create_footprints(
+  const autoware::vehicle_kinematics::VehicleModel & model, const Pose & pose);
+std::vector<autoware_utils::Polygon2d> create_footprints(
+  const autoware::vehicle_info_utils::VehicleInfo & info, const Pose & pose);
+double calc_distance_to_line(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const autoware_utils::LineString2d & line);
+double calc_distance_to_polygon(
+  const std::vector<autoware_utils::Polygon2d> & footprints,
+  const autoware_utils::Polygon2d & polygon);
+
 bool is_point_left_of_line(const Point & point, const std::vector<Point> & line);
 
 }  // namespace utils

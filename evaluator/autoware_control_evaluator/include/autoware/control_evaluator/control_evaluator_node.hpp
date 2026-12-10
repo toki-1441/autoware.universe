@@ -22,6 +22,7 @@
 #include <autoware/agnocast_wrapper/node.hpp>
 #include <autoware/agnocast_wrapper/polling_subscriber.hpp>
 #include <autoware/route_handler/route_handler.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_geometry.hpp>
 #include <autoware_utils/system/stop_watch.hpp>
 #include <autoware_utils_math/accumulator.hpp>
@@ -42,6 +43,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -187,6 +189,7 @@ private:
 
   MetricArrayMsg metrics_msg_;
   VehicleInfo vehicle_info_;
+  std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> vehicle_model_;
   autoware::route_handler::RouteHandler route_handler_;
   AUTOWARE_TIMER_PTR timer_;
   std::optional<AccelWithCovarianceStamped> prev_acc_stamped_{std::nullopt};
