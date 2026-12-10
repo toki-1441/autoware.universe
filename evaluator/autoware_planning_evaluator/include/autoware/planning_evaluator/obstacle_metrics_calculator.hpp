@@ -17,6 +17,7 @@
 
 #include "autoware/planning_evaluator/metrics/metric.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/boost_polygon_utils.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/math/accumulator.hpp>
@@ -33,6 +34,7 @@
 
 #include <array>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -66,6 +68,7 @@ struct EgoTrajectoryPoint
 
   Pose pose;
   std::optional<Polygon2d> polygon;
+  std::optional<std::vector<Polygon2d>> polygons;
 
   EgoTrajectoryPoint() = default;
 
@@ -89,13 +92,23 @@ struct EgoTrajectoryPoint
   void setPolygon(const VehicleInfo & ego_vehicle_info)
   {
     if (!polygon.has_value()) {
-      const autoware_utils::LinearRing2d ego_footprint =
-        ego_vehicle_info.createFootprint(0.0, pose);
-      Polygon2d ego_polygon;
-      ego_polygon.outer() = ego_footprint;
-      bg::correct(ego_polygon);
-      polygon = std::make_optional(ego_polygon);
+      setPolygons(*autoware::vehicle_kinematics::create_vehicle_model(ego_vehicle_info));
     }
+  }
+
+  void setPolygons(const autoware::vehicle_kinematics::VehicleModel & model)
+  {
+    if (polygons.has_value()) return;
+    polygons = model.footprints(autoware::vehicle_kinematics::State{});
+    const auto transform = autoware_utils::pose2transform(pose);
+    for (auto & body : *polygons) {
+      body.outer() = autoware_utils::transform_vector(body.outer(), transform);
+      for (auto & inner : body.inners()) {
+        inner = autoware_utils::transform_vector(inner, transform);
+      }
+      bg::correct(body);
+    }
+    polygon = polygons->empty() ? std::nullopt : std::make_optional(polygons->front());
   }
 };
 
@@ -222,6 +235,7 @@ public:
    * @param [in] vehicle_info input vehicle info
    */
   void setVehicleInfo(const VehicleInfo & vehicle_info);
+  void setVehicleModel(std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> model);
 
   /**
    * @brief set the predicted objects used to calculate obstacle metrics
@@ -315,6 +329,7 @@ private:
   std::optional<PredictedObjects> predicted_objects_;
   std::optional<nav_msgs::msg::Odometry> ego_odometry_;
   std::optional<VehicleInfo> vehicle_info_;
+  std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> vehicle_model_{};
   std::optional<Trajectory> trajectory_;
 
   // intermediate data

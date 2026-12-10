@@ -58,6 +58,8 @@ PlanningEvaluatorNode::PlanningEvaluatorNode(const rclcpp::NodeOptions & node_op
   // Parameters for metrics_calculator
   metrics_calculator_.setVehicleInfo(vehicle_info_);
   obstacle_metrics_calculator_.setVehicleInfo(vehicle_info_);
+  obstacle_metrics_calculator_.setVehicleModel(
+    autoware::vehicle_kinematics::create_vehicle_model(*this));
   metrics_calculator_.parameters.trajectory.min_point_dist_m =
     declare_parameter<double>("trajectory.min_point_dist_m");
   metrics_calculator_.parameters.trajectory.lookahead.max_dist_m =

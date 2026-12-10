@@ -23,6 +23,8 @@ rclcpp_components_register_node(planning_evaluator_node
 )
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model planning_evaluator_node)
   if(NOT (DEFINED ENV{ENABLE_AGNOCAST} AND "$ENV{ENABLE_AGNOCAST}" STREQUAL "1"))
     ament_add_ros_isolated_gtest(test_planning_evaluator
       test/test_planning_evaluator_node.cpp

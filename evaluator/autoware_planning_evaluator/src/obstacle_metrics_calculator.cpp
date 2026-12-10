@@ -35,6 +35,16 @@ using autoware_planning_msgs::msg::TrajectoryPoint;
 void ObstacleMetricsCalculator::setVehicleInfo(const VehicleInfo & vehicle_info)
 {
   vehicle_info_ = vehicle_info;
+  vehicle_model_ = autoware::vehicle_kinematics::create_vehicle_model(vehicle_info);
+}
+
+void ObstacleMetricsCalculator::setVehicleModel(
+  std::shared_ptr<const autoware::vehicle_kinematics::VehicleModel> model)
+{
+  vehicle_model_ =
+    model ? std::move(model)
+          : (vehicle_info_ ? autoware::vehicle_kinematics::create_vehicle_model(*vehicle_info_)
+                           : nullptr);
 }
 
 void ObstacleMetricsCalculator::setPredictedObjects(const PredictedObjects & objects)
@@ -178,7 +188,7 @@ void ObstacleMetricsCalculator::PreprocessEgoTrajectory()
 
   // set polygon for all ego trajectory points
   for (auto & ego_trajectory_point : ego_trajectory_points_) {
-    ego_trajectory_point.setPolygon(*vehicle_info_);
+    ego_trajectory_point.setPolygons(*vehicle_model_);
   }
 }
 
@@ -191,9 +201,18 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
 
   const auto & first_ego_point = ego_trajectory_points_.front();
 
-  const auto [ego_margin_min, ego_margin_max] =
-    metrics::utils::calculate_point_to_polygon_boundary_distances(
-      first_ego_point.pose, first_ego_point.polygon.value());
+  double ego_margin_min = std::numeric_limits<double>::max();
+  double ego_margin_max = 0.0;
+  bool ego_base_inside = false;
+  const Point2d base(first_ego_point.pose.position.x, first_ego_point.pose.position.y);
+  for (const auto & polygon : first_ego_point.polygons.value()) {
+    const auto [minimum, maximum] =
+      metrics::utils::calculate_point_to_polygon_boundary_distances(first_ego_point.pose, polygon);
+    ego_margin_min = std::min(ego_margin_min, minimum);
+    ego_margin_max = std::max(ego_margin_max, maximum);
+    ego_base_inside =
+      ego_base_inside || (polygon.inners().empty() && bg::covered_by(base, polygon));
+  }
 
   for (const auto & object : predicted_objects_->objects) {
     // ------------------------------------------------------------------------------------------------
@@ -338,14 +357,19 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
         const double dist =
           calc_distance2d(ego_trajectory_point.pose, obstacle_trajectory_point.pose);
         bool is_overlapping = false;
-        if (dist <= (ego_margin_min + obstacle_margin_min + parameters.collision_thr_m)) {
+        if (
+          ego_base_inside &&
+          dist <= (ego_margin_min + obstacle_margin_min + parameters.collision_thr_m)) {
           is_overlapping = true;
         } else if (dist > ego_margin_max + obstacle_margin_max + parameters.collision_thr_m) {
           is_overlapping = false;
         } else {
           obstacle_trajectory_point.setPolygon(object.shape);
-          is_overlapping = metrics::utils::polygon_intersects(
-            ego_trajectory_point.polygon.value(), obstacle_trajectory_point.polygon.value());
+          const auto & polygons = ego_trajectory_point.polygons.value();
+          is_overlapping = std::any_of(polygons.begin(), polygons.end(), [&](const auto & polygon) {
+            return metrics::utils::polygon_intersects(
+              polygon, obstacle_trajectory_point.polygon.value());
+          });
         }
 
         if (is_overlapping) {
