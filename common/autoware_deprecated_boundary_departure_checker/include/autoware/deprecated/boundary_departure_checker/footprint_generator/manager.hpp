@@ -37,6 +37,10 @@ public:
   [[nodiscard]] std::unordered_map<FootprintType, Footprints> generate_all(
     const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
     const geometry_msgs::msg::PoseWithCovariance & curr_pose_with_cov, const Param & param) const;
+  [[nodiscard]] std::unordered_map<FootprintType, Footprints> generate_all(
+    const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
+    const geometry_msgs::msg::PoseWithCovariance & curr_pose_with_cov, const Param & param,
+    const vehicle_kinematics::VehicleModel & model) const;
 
   [[nodiscard]] const std::vector<FootprintType> & get_footprint_type_order() const
   {

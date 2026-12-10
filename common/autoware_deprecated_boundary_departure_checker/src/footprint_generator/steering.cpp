@@ -33,12 +33,11 @@ namespace
 {
 geometry_msgs::msg::Pose update_pose_with_bicycle_model(
   const geometry_msgs::msg::Pose & pose, const double steering_angle, const double velocity,
-  const double dt, const autoware::vehicle_kinematics::AckermannParams & kinematics_params)
+  const double dt, const vehicle_kinematics::VehicleModel & model)
 {
   const autoware::vehicle_kinematics::State initial{
     {pose.position.x, pose.position.y, tf2::getYaw(pose.orientation)}, {}};
-  const auto predicted =
-    autoware::vehicle_kinematics::step(kinematics_params, initial, velocity, steering_angle, dt);
+  const auto predicted = model.step(initial, velocity, steering_angle, dt);
   auto updated_pose = pose;
   updated_pose.position.x = predicted.pose.x;
   updated_pose.position.y = predicted.pose.y;
@@ -46,11 +45,27 @@ geometry_msgs::msg::Pose update_pose_with_bicycle_model(
     autoware_utils_geometry::create_quaternion_from_yaw(predicted.pose.yaw);
   return updated_pose;
 }
+[[maybe_unused]] geometry_msgs::msg::Pose update_pose_with_bicycle_model(
+  const geometry_msgs::msg::Pose & pose, const double steering_angle, const double velocity,
+  const double dt, const vehicle_kinematics::AckermannParams & params)
+{
+  const vehicle_kinematics::AckermannModel model{params};
+  return update_pose_with_bicycle_model(pose, steering_angle, velocity, dt, model);
+}
 }  // anonymous namespace
 
 Footprints SteeringFootprintGenerator::generate(
   const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
   const Param & param, [[maybe_unused]] const FootprintMargin & uncertainty_fp_margin)
+{
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::from_vehicle_info(info)};
+  return generate(pred_traj, info, param, uncertainty_fp_margin, model);
+}
+
+Footprints SteeringFootprintGenerator::generate(
+  const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
+  const Param & param, [[maybe_unused]] const FootprintMargin & uncertainty_fp_margin,
+  const vehicle_kinematics::VehicleModel & model)
 {
   const auto config_opt = param.get_abnormality_config<SteeringConfig>(type_);
   if (!config_opt || pred_traj.empty()) {
@@ -90,7 +105,6 @@ Footprints SteeringFootprintGenerator::generate(
   if (!delayed_index) {
     delayed_index = 0UL;
   }
-  const auto kinematics_params = autoware::vehicle_kinematics::from_vehicle_info(info);
   auto pose = pred_traj[*delayed_index].pose;
   auto steering_angle = static_cast<double>(pred_traj[*delayed_index].front_wheel_angle_rad);
   for (auto i = *delayed_index; i + 1 < pred_traj.size(); ++i) {
@@ -100,7 +114,7 @@ Footprints SteeringFootprintGenerator::generate(
       rclcpp::Duration(curr_p.time_from_start) - rclcpp::Duration(prev_p.time_from_start);
     const auto v = (prev_p.longitudinal_velocity_mps + curr_p.longitudinal_velocity_mps) * 0.5;
     // simulate the ego vehicle motion
-    pose = update_pose_with_bicycle_model(pose, steering_angle, v, dt.seconds(), kinematics_params);
+    pose = update_pose_with_bicycle_model(pose, steering_angle, v, dt.seconds(), model);
     vehicle_footprints.push_back(
       autoware_utils_geometry::transform_vector(
         local_vehicle_footprint, autoware_utils_geometry::pose2transform(pose)));

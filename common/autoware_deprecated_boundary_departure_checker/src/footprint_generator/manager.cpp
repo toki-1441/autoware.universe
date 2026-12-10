@@ -20,6 +20,8 @@
 #include "autoware/deprecated/boundary_departure_checker/footprint_generator/steering.hpp"
 #include "autoware/deprecated/boundary_departure_checker/utils.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_kinematics.hpp>
+
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -59,6 +61,15 @@ std::unordered_map<FootprintType, Footprints> FootprintManager::generate_all(
   const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
   const geometry_msgs::msg::PoseWithCovariance & curr_pose_with_cov, const Param & param) const
 {
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::from_vehicle_info(info)};
+  return generate_all(pred_traj, info, curr_pose_with_cov, param, model);
+}
+
+std::unordered_map<FootprintType, Footprints> FootprintManager::generate_all(
+  const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
+  const geometry_msgs::msg::PoseWithCovariance & curr_pose_with_cov, const Param & param,
+  const vehicle_kinematics::VehicleModel & model) const
+{
   std::unordered_map<FootprintType, Footprints> generated_footprints;
 
   const auto uncertainty_fp_margin =
@@ -67,7 +78,8 @@ std::unordered_map<FootprintType, Footprints> FootprintManager::generate_all(
   generated_footprints.reserve(generator_.size());
   for (const auto & generator : generator_) {
     generated_footprints.insert(
-      {generator->get_type(), generator->generate(pred_traj, info, param, uncertainty_fp_margin)});
+      {generator->get_type(),
+       generator->generate(pred_traj, info, param, uncertainty_fp_margin, model)});
   }
   return generated_footprints;
 }

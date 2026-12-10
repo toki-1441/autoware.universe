@@ -19,6 +19,7 @@
 #include "autoware/deprecated/boundary_departure_checker/parameters.hpp"
 #include "autoware/deprecated/boundary_departure_checker/type_alias.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info.hpp>
 
 namespace autoware::boundary_departure_checker
@@ -35,6 +36,14 @@ public:
   virtual Footprints generate(
     const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
     const Param & param, const FootprintMargin & uncertainty_fp_margin) = 0;
+
+  virtual Footprints generate(
+    const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
+    const Param & param, const FootprintMargin & uncertainty_fp_margin,
+    const vehicle_kinematics::VehicleModel &)
+  {
+    return generate(pred_traj, info, param, uncertainty_fp_margin);
+  }
 
   FootprintGenerator(const FootprintGenerator &) = default;
   FootprintGenerator(FootprintGenerator &&) = delete;

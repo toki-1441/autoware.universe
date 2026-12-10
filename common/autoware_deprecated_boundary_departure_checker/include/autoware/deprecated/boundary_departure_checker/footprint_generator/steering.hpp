@@ -27,6 +27,10 @@ public:
   Footprints generate(
     const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
     const Param & param, const FootprintMargin & uncertainty_fp_margin) final;
+  Footprints generate(
+    const TrajectoryPoints & pred_traj, const vehicle_info_utils::VehicleInfo & info,
+    const Param & param, const FootprintMargin & uncertainty_fp_margin,
+    const vehicle_kinematics::VehicleModel & model) final;
 };
 
 }  // namespace autoware::boundary_departure_checker

@@ -294,8 +294,12 @@ tl::expected<DepartureData, std::string> UncrossableBoundaryDepartureChecker::ge
   const auto trimmed_pred_traj =
     utils::trim_pred_path(predicted_traj, param_.th_cutoff_time_predicted_path_s);
 
-  auto generated_footprints = footprint_manager_->generate_all(
-    trimmed_pred_traj, *vehicle_info_ptr_, curr_pose_with_cov, param_);
+  auto generated_footprints =
+    vehicle_model_
+      ? footprint_manager_->generate_all(
+          trimmed_pred_traj, *vehicle_info_ptr_, curr_pose_with_cov, param_, *vehicle_model_)
+      : footprint_manager_->generate_all(
+          trimmed_pred_traj, *vehicle_info_ptr_, curr_pose_with_cov, param_);
   const auto & footprint_type_order = footprint_manager_->get_footprint_type_order();
 
   if (generated_footprints.empty() || footprint_type_order.empty()) {

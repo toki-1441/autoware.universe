@@ -17,6 +17,7 @@
 
 #include "autoware/deprecated/boundary_departure_checker/parameters.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_utils_debug/time_keeper.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -26,6 +27,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace autoware::boundary_departure_checker
@@ -49,6 +51,10 @@ public:
   ~UncrossableBoundaryDepartureChecker();
 
   void set_param(const Param & param) { param_ = param; }
+  void set_vehicle_model(std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+  {
+    vehicle_model_ = std::move(model);
+  }
 
   // To be used from the motion_velocity_planner
   void update_critical_departure_points(
@@ -179,6 +185,7 @@ private:
   rclcpp::Clock::SharedPtr clock_ptr_;
   mutable std::shared_ptr<autoware_utils_debug::TimeKeeper> time_keeper_;
   std::unique_ptr<FootprintManager> footprint_manager_;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   static DeparturePoints find_new_critical_departure_points(
     const Side<DeparturePoints> & new_departure_points,
     const DeparturePoints & critical_departure_points,
