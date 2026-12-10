@@ -104,6 +104,12 @@ std::pair<double, double> calc_start_and_end_shift_length(
  * @return Has collision or not
  */
 bool has_collision_between_shifted_path_footprints_and_objects(
+  const PathWithLaneId & ego_path,
+  const std::vector<autoware_utils::Polygon2d> & local_vehicle_footprints,
+  const PredictedObjects & dynamic_objects, const double margin, const double th_stopped_obj_vel,
+  const double shift_length, const double th_min_shift_length, const bool enable_back);
+
+bool has_collision_between_shifted_path_footprints_and_objects(
   const PathWithLaneId & ego_path, const autoware_utils::LinearRing2d & local_vehicle_footprint,
   const PredictedObjects & dynamic_objects, const double margin, const double th_stopped_obj_vel,
   const double shift_length, const double th_min_shift_length, const bool enable_back);

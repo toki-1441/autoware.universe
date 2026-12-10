@@ -1058,8 +1058,7 @@ std::optional<CompositeArcPath> calc_circular_path(
 ClothoidPullOut::ClothoidPullOut(
   rclcpp::Node & node, const StartPlannerParameters & parameters,
   std::shared_ptr<autoware_utils::TimeKeeper> time_keeper)
-: PullOutPlannerBase{node, parameters, time_keeper},
-  vehicle_model_(vehicle_kinematics::create_vehicle_model(node))
+: PullOutPlannerBase{node, parameters, time_keeper}, vehicle_model_(vehicle_model_for_footprints_)
 {
   autoware::boundary_departure_checker::Param boundary_departure_checker_params;
   boundary_departure_checker_params.footprint_extra_margin =

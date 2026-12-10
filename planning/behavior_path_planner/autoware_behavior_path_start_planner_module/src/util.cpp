@@ -287,6 +287,19 @@ bool has_collision_between_shifted_path_footprints_and_objects(
   const PredictedObjects & dynamic_objects, const double margin, const double th_stopped_obj_vel,
   const double shift_length, const double th_min_shift_length, const bool enable_back)
 {
+  autoware_utils::Polygon2d polygon;
+  polygon.outer() = local_vehicle_footprint;
+  return has_collision_between_shifted_path_footprints_and_objects(
+    ego_path, std::vector<autoware_utils::Polygon2d>{polygon}, dynamic_objects, margin,
+    th_stopped_obj_vel, shift_length, th_min_shift_length, enable_back);
+}
+
+bool has_collision_between_shifted_path_footprints_and_objects(
+  const PathWithLaneId & ego_path,
+  const std::vector<autoware_utils::Polygon2d> & local_vehicle_footprints,
+  const PredictedObjects & dynamic_objects, const double margin, const double th_stopped_obj_vel,
+  const double shift_length, const double th_min_shift_length, const bool enable_back)
+{
   if (shift_length < th_min_shift_length) {
     return false;
   }
@@ -304,10 +317,12 @@ bool has_collision_between_shifted_path_footprints_and_objects(
 
   const auto & pts = ego_path.points;
   return std::any_of(pts.cbegin(), pts.cend(), [&](const auto & pt) {
-    const auto vehicle_footprint = autoware_utils::transform_vector(
-      local_vehicle_footprint, autoware_utils::pose2transform(pt.point.pose));
-    return std::any_of(active_polygons.cbegin(), active_polygons.cend(), [&](const auto & polygon) {
-      return boost::geometry::distance(polygon, vehicle_footprint) < margin;
+    const auto footprints = utils::transform_footprints(local_vehicle_footprints, pt.point.pose);
+    return std::any_of(footprints.begin(), footprints.end(), [&](const auto & footprint) {
+      return std::any_of(
+        active_polygons.cbegin(), active_polygons.cend(), [&](const auto & polygon) {
+          return boost::geometry::distance(polygon, footprint) < margin;
+        });
     });
   });
 }

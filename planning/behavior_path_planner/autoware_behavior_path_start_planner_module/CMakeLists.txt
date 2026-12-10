@@ -18,6 +18,8 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
 )
 
 if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model model_test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_vehicle_model model_test/test_vehicle_model.cpp)
   target_link_libraries(test_vehicle_model ${PROJECT_NAME})

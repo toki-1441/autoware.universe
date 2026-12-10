@@ -416,66 +416,72 @@ bool StartPlannerModule::hasCollisionWithDynamicObjects() const
 bool StartPlannerModule::isInsideLanelets() const
 {
   const auto & current_pose = planner_data_->self_odometry->pose.pose;
-  const auto vehicle_footprint = vehicle_info_.createFootprint(0.0, current_pose);
+  const auto model = planner_data_->vehicle_model
+                       ? planner_data_->vehicle_model
+                       : vehicle_kinematics::create_vehicle_model(vehicle_info_);
+  const auto footprints = utils::create_vehicle_footprints(*model, current_pose);
+  return std::all_of(footprints.begin(), footprints.end(), [&](const auto & footprint) {
+    const auto & vehicle_footprint = footprint.outer();
 
-  lanelet::BasicPolygon2d footprint_polygon;
-  for (const auto & point : vehicle_footprint) {
-    footprint_polygon.push_back({point.x(), point.y()});
-  }
-
-  // Find lanelets that intersect with the vehicle footprint
-  const auto & lanelets_distance_pair = lanelet::geometry::findWithin2d(
-    planner_data_->route_handler->getLaneletMapPtr()->laneletLayer, footprint_polygon, 0.0);
-
-  if (lanelets_distance_pair.empty()) {
-    return false;
-  }
-
-  // Combine all intersecting lanelets into a single MultiPolygon
-  autoware_utils::MultiPolygon2d combined_lanelets;
-  bool first_lanelet = true;
-
-  for (const auto & [distance, lanelet] : lanelets_distance_pair) {
-    const auto & poly = lanelet.polygon2d().basicPolygon();
-
-    autoware_utils::Polygon2d lanelet_polygon;
-    auto & outer = lanelet_polygon.outer();
-
-    for (const auto & p : poly) {
-      outer.push_back({p.x(), p.y()});
+    lanelet::BasicPolygon2d footprint_polygon;
+    for (const auto & point : vehicle_footprint) {
+      footprint_polygon.push_back({point.x(), point.y()});
     }
 
-    boost::geometry::correct(lanelet_polygon);
+    // Find lanelets that intersect with the vehicle footprint
+    const auto & lanelets_distance_pair = lanelet::geometry::findWithin2d(
+      planner_data_->route_handler->getLaneletMapPtr()->laneletLayer, footprint_polygon, 0.0);
 
-    // Handle the first lanelet differently to avoid unnecessary operations
-    if (first_lanelet) {
-      boost::geometry::convert(lanelet_polygon, combined_lanelets);
-      first_lanelet = false;
-    } else {
-      // Union the current lanelet with the combined lanelets
-      autoware_utils::MultiPolygon2d result;
-      boost::geometry::union_(combined_lanelets, lanelet_polygon, result);
-      combined_lanelets = result;
+    if (lanelets_distance_pair.empty()) {
+      return false;
     }
-  }
 
-  // Remove micro holes (micro inner rings) caused by boost::geometry::union_
-  {
-    constexpr double area_threshold = 1e-5;  // [m^2]
-    for (auto & combined_lanelet : combined_lanelets) {
-      auto & inners = combined_lanelet.inners();
-      inners.erase(
-        std::remove_if(
-          inners.begin(), inners.end(),
-          [&](const auto & inner_ring) {
-            return std::abs(boost::geometry::area(inner_ring)) < area_threshold;
-          }),
-        inners.end());
+    // Combine all intersecting lanelets into a single MultiPolygon
+    autoware_utils::MultiPolygon2d combined_lanelets;
+    bool first_lanelet = true;
+
+    for (const auto & [distance, lanelet] : lanelets_distance_pair) {
+      const auto & poly = lanelet.polygon2d().basicPolygon();
+
+      autoware_utils::Polygon2d lanelet_polygon;
+      auto & outer = lanelet_polygon.outer();
+
+      for (const auto & p : poly) {
+        outer.push_back({p.x(), p.y()});
+      }
+
+      boost::geometry::correct(lanelet_polygon);
+
+      // Handle the first lanelet differently to avoid unnecessary operations
+      if (first_lanelet) {
+        boost::geometry::convert(lanelet_polygon, combined_lanelets);
+        first_lanelet = false;
+      } else {
+        // Union the current lanelet with the combined lanelets
+        autoware_utils::MultiPolygon2d result;
+        boost::geometry::union_(combined_lanelets, lanelet_polygon, result);
+        combined_lanelets = result;
+      }
     }
-  }
 
-  // Check if the vehicle footprint is completely within the combined lanelets
-  return boost::geometry::within(footprint_polygon, combined_lanelets);
+    // Remove micro holes (micro inner rings) caused by boost::geometry::union_
+    {
+      constexpr double area_threshold = 1e-5;  // [m^2]
+      for (auto & combined_lanelet : combined_lanelets) {
+        auto & inners = combined_lanelet.inners();
+        inners.erase(
+          std::remove_if(
+            inners.begin(), inners.end(),
+            [&](const auto & inner_ring) {
+              return std::abs(boost::geometry::area(inner_ring)) < area_threshold;
+            }),
+          inners.end());
+      }
+    }
+
+    // Check if the vehicle footprint is completely within the combined lanelets
+    return boost::geometry::within(footprint_polygon, combined_lanelets);
+  });
 }
 
 bool StartPlannerModule::isExecutionRequested() const
@@ -656,49 +662,54 @@ StartPlannerModule::getGapBetweenEgoAndLaneBorder(
   const double starting_pose_lateral_offset) const
 {
   geometry_msgs::msg::Pose ego_overhang_point_as_pose;
-  const auto vehicle_footprint = vehicle_info_.createFootprint(0.0, ego_pose);
+  const auto model = planner_data_->vehicle_model
+                       ? planner_data_->vehicle_model
+                       : vehicle_kinematics::create_vehicle_model(vehicle_info_);
+  const auto footprints = utils::create_vehicle_footprints(*model, ego_pose);
   std::optional<double> smallest_lateral_gap_between_ego_and_border;
   std::optional<double> smallest_lateral_gap_between_ego_and_farthest_border;
   auto corresponding_lateral_gap_with_other_lane_bound = std::numeric_limits<double>::max();
 
   const auto ego_is_merging_from_the_left = (starting_pose_lateral_offset > 0.0);
-  for (const auto & point : vehicle_footprint) {
-    geometry_msgs::msg::Pose point_pose;
-    point_pose.position = autoware_utils::to_msg(point.to_3d());
-    point_pose.orientation = ego_pose.orientation;
+  for (const auto & footprint : footprints) {
+    for (const auto & point : footprint.outer()) {
+      geometry_msgs::msg::Pose point_pose;
+      point_pose.position = autoware_utils::to_msg(point.to_3d());
+      point_pose.orientation = ego_pose.orientation;
 
-    const auto closest_lanelet_opt =
-      autoware::experimental::lanelet2_utils::get_closest_lanelet(target_lanes, point_pose);
-    if (!closest_lanelet_opt) {
-      return std::nullopt;
-    }
-    const auto & closest_lanelet = closest_lanelet_opt.value();
+      const auto closest_lanelet_opt =
+        autoware::experimental::lanelet2_utils::get_closest_lanelet(target_lanes, point_pose);
+      if (!closest_lanelet_opt) {
+        return std::nullopt;
+      }
+      const auto & closest_lanelet = closest_lanelet_opt.value();
 
-    const auto [current_lane_bound, other_side_lane_bound] =
-      get_lane_bound(ego_is_merging_from_the_left, closest_lanelet);
+      const auto [current_lane_bound, other_side_lane_bound] =
+        get_lane_bound(ego_is_merging_from_the_left, closest_lanelet);
 
-    const auto farthest_lane_bound = get_farthest_lane_bound(
-      planner_data_->route_handler, ego_is_merging_from_the_left, closest_lanelet);
+      const auto farthest_lane_bound = get_farthest_lane_bound(
+        planner_data_->route_handler, ego_is_merging_from_the_left, closest_lanelet);
 
-    const auto current_point_lateral_gap =
-      calc_absolute_lateral_offset(current_lane_bound, point_pose);
-    const auto current_point_to_farthest_bound_gap =
-      calc_absolute_lateral_offset(farthest_lane_bound, point_pose);
+      const auto current_point_lateral_gap =
+        calc_absolute_lateral_offset(current_lane_bound, point_pose);
+      const auto current_point_to_farthest_bound_gap =
+        calc_absolute_lateral_offset(farthest_lane_bound, point_pose);
 
-    if (
-      current_point_lateral_gap <
-      smallest_lateral_gap_between_ego_and_border.value_or(std::numeric_limits<double>::max())) {
-      smallest_lateral_gap_between_ego_and_border = current_point_lateral_gap;
-      ego_overhang_point_as_pose = point_pose;
-      corresponding_lateral_gap_with_other_lane_bound =
-        calc_absolute_lateral_offset(other_side_lane_bound, point_pose);
-    }
+      if (
+        current_point_lateral_gap <
+        smallest_lateral_gap_between_ego_and_border.value_or(std::numeric_limits<double>::max())) {
+        smallest_lateral_gap_between_ego_and_border = current_point_lateral_gap;
+        ego_overhang_point_as_pose = point_pose;
+        corresponding_lateral_gap_with_other_lane_bound =
+          calc_absolute_lateral_offset(other_side_lane_bound, point_pose);
+      }
 
-    if (
-      current_point_to_farthest_bound_gap <
-      smallest_lateral_gap_between_ego_and_farthest_border.value_or(
-        std::numeric_limits<double>::max())) {
-      smallest_lateral_gap_between_ego_and_farthest_border = current_point_to_farthest_bound_gap;
+      if (
+        current_point_to_farthest_bound_gap <
+        smallest_lateral_gap_between_ego_and_farthest_border.value_or(
+          std::numeric_limits<double>::max())) {
+        smallest_lateral_gap_between_ego_and_farthest_border = current_point_to_farthest_bound_gap;
+      }
     }
   }
 
@@ -1592,7 +1603,10 @@ std::vector<Pose> StartPlannerModule::searchPullOutStartPoseCandidates(
 
   std::vector<Pose> pull_out_start_pose_candidates{};
   const auto start_pose = planner_data_->route_handler->getOriginalStartPose();
-  const auto local_vehicle_footprint = vehicle_info_.createFootprint();
+  const auto model = planner_data_->vehicle_model
+                       ? planner_data_->vehicle_model
+                       : vehicle_kinematics::create_vehicle_model(vehicle_info_);
+  const auto local_vehicle_footprint = model->footprints(vehicle_kinematics::State{});
   const auto pull_out_lanes = start_planner_utils::getPullOutLanes(
     planner_data_, planner_data_->parameters.backward_path_length + parameters_->max_back_distance);
   const double backward_path_length =
