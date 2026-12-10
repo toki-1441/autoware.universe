@@ -35,6 +35,19 @@ const auto to_eigen = [](const Point2d & p) { return Eigen::Vector2d(p.x(), p.y(
 
 MultiPoint2d buildFootprintPoints(const Path & path, const Constraints & constraints)
 {
+  if (constraints.ego_footprints) return buildFootprintPoints(path, *constraints.ego_footprints);
+  return buildFootprintPoints(path, std::vector<Polygon2d>{Polygon2d{constraints.ego_footprint}});
+}
+
+MultiPoint2d buildFootprintPoints(
+  const Path & path, const vehicle_kinematics::VehicleModel & model,
+  const vehicle_kinematics::FootprintMargin & margin)
+{
+  return buildFootprintPoints(path, model.footprints(vehicle_kinematics::State{}, margin));
+}
+
+MultiPoint2d buildFootprintPoints(const Path & path, const std::vector<Polygon2d> & footprints)
+{
   MultiPoint2d footprint;
 
   footprint.reserve(path.points.size() * 4);
@@ -43,9 +56,11 @@ MultiPoint2d buildFootprintPoints(const Path & path, const Constraints & constra
     const double heading = path.yaws[i];
     Eigen::Matrix2d rotation;
     rotation << std::cos(heading), -std::sin(heading), std::sin(heading), std::cos(heading);
-    for (const auto & fp : constraints.ego_footprint) {
-      const Eigen::Vector2d fp_point = p + rotation * fp;
-      footprint.emplace_back(fp_point.x(), fp_point.y());
+    for (const auto & polygon : footprints) {
+      for (const auto & fp : polygon.outer()) {
+        const Eigen::Vector2d fp_point = p + rotation * fp;
+        footprint.emplace_back(fp_point.x(), fp_point.y());
+      }
     }
   }
   return footprint;

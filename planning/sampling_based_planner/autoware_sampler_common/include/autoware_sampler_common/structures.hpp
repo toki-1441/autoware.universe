@@ -32,6 +32,7 @@
 #include <iostream>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -363,6 +364,7 @@ struct Constraints
   MultiPolygon2d drivable_polygons;
   std::vector<DynamicObstacle> dynamic_obstacles;
   Rtree rtree;
+  std::optional<std::vector<Polygon2d>> ego_footprints{};
 };
 
 struct ReusableTrajectory

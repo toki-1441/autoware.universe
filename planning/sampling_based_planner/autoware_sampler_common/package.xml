@@ -13,10 +13,12 @@
 
   <depend>autoware_interpolation</depend>
   <depend>autoware_utils</depend>
+  <depend>autoware_vehicle_kinematics</depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
+  <test_depend>autoware_vehicle_info_utils</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

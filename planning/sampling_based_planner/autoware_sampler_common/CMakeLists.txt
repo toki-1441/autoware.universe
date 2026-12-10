@@ -13,6 +13,10 @@ ament_auto_add_library(autoware_sampler_common SHARED
 )
 
 if(BUILD_TESTING)
+  find_package(autoware_vehicle_info_utils REQUIRED)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
+  ament_target_dependencies(test_footprint_model autoware_vehicle_info_utils)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
 
