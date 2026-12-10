@@ -14,6 +14,8 @@
 
 #include "filter.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
+
 #include <utility>
 
 namespace autoware::control_command_gate
@@ -24,6 +26,9 @@ CommandFilter::CommandFilter(std::unique_ptr<CommandOutput> && output, rclcpp::N
 {
   enable_command_limit_filter_ = node_.declare_parameter<bool>("enable_command_limit_filter");
   transition_flag_ = false;
+  const auto model = vehicle_kinematics::create_vehicle_model(node_);
+  nominal_filter_.setVehicleModel(model);
+  transition_filter_.setVehicleModel(model);
   nominal_filter_.setLogger(node_.get_logger(), node_.get_clock());
   transition_filter_.setLogger(node_.get_logger(), node_.get_clock());
 }

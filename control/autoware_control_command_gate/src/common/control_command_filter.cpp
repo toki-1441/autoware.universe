@@ -20,12 +20,20 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <memory>
+#include <utility>
 
 namespace autoware::control_command_gate
 {
 
 VehicleCmdFilter::VehicleCmdFilter() : param_()
 {
+}
+
+void VehicleCmdFilter::setVehicleModel(
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+{
+  vehicle_model_ = std::move(model);
 }
 
 bool VehicleCmdFilter::setParameterWithValidation(const VehicleCmdFilterParam & p)
@@ -129,18 +137,24 @@ void VehicleCmdFilter::limitLongitudinalWithJerk(const double dt, Control & inpu
 
 // Use ego vehicle speed (not speed command) for the lateral acceleration calculation, otherwise the
 // filtered steering angle oscillates if the input velocity oscillates.
+void VehicleCmdFilter::limitLateralWithLatAcc(const double dt, Control & input) const
+{
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::AckermannParams{param_.wheel_base}};
+  limitLateralWithLatAcc(vehicle_model_ ? *vehicle_model_ : fallback, dt, input);
+}
+
 void VehicleCmdFilter::limitLateralWithLatAcc(
-  [[maybe_unused]] const double dt, Control & input) const
+  const vehicle_kinematics::VehicleModel & model, [[maybe_unused]] const double dt,
+  Control & input) const
 {
   const auto lat_acc_lim_for_steer_cmd = getLatAccLimForSteerCmd();
   const auto input_steer = input.lateral.steering_tire_angle;
 
-  double latacc = calcLatAcc(input, current_speed_);
+  double latacc = calcLatAcc(model, input, current_speed_);
   if (std::fabs(latacc) > lat_acc_lim_for_steer_cmd) {
     double v_sq = std::max(static_cast<double>(current_speed_ * current_speed_), 0.001);
-    const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
-    double steer_lim = autoware::vehicle_kinematics::steer_angle_from_curvature(
-      kinematics_params, lat_acc_lim_for_steer_cmd / v_sq);
+    double steer_lim = model.steer_angle_from_curvature(lat_acc_lim_for_steer_cmd / v_sq);
     input.lateral.steering_tire_angle = latacc > 0.0 ? steer_lim : -steer_lim;
     if (logger_.has_value() && clock_) {
       RCLCPP_ERROR_THROTTLE(
@@ -329,24 +343,35 @@ IsFilterActivated VehicleCmdFilter::checkIsActivated(
 
 double VehicleCmdFilter::calcSteerFromLatacc(const double v, const double latacc) const
 {
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::AckermannParams{param_.wheel_base}};
+  return calcSteerFromLatacc(vehicle_model_ ? *vehicle_model_ : fallback, v, latacc);
+}
+
+double VehicleCmdFilter::calcSteerFromLatacc(
+  const vehicle_kinematics::VehicleModel & model, const double v, const double latacc) const
+{
   const double v_sq = std::max(v * v, 0.001);
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
-  return autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, latacc / v_sq);
+  return model.steer_angle_from_curvature(latacc / v_sq);
 }
 
 double VehicleCmdFilter::calcLatAcc(const Control & cmd) const
 {
   double v = cmd.longitudinal.velocity;
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
-  return autoware::vehicle_kinematics::lateral_acceleration_from_steer_angle(
-    kinematics_params, v, cmd.lateral.steering_tire_angle);
+  return calcLatAcc(cmd, v);
 }
 
 double VehicleCmdFilter::calcLatAcc(const Control & cmd, const double v) const
 {
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{param_.wheel_base};
-  return autoware::vehicle_kinematics::lateral_acceleration_from_steer_angle(
-    kinematics_params, v, cmd.lateral.steering_tire_angle);
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::AckermannParams{param_.wheel_base}};
+  return calcLatAcc(vehicle_model_ ? *vehicle_model_ : fallback, cmd, v);
+}
+
+double VehicleCmdFilter::calcLatAcc(
+  const vehicle_kinematics::VehicleModel & model, const Control & cmd, const double v) const
+{
+  return model.lateral_acceleration_from_steer_angle(v, cmd.lateral.steering_tire_angle);
 }
 
 double VehicleCmdFilter::limitDiff(const double curr, const double prev, const double diff_lim)

@@ -33,6 +33,9 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model ${PROJECT_NAME})
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE config launch)

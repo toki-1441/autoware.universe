@@ -15,11 +15,13 @@
 #ifndef COMMON__CONTROL_COMMAND_FILTER_HPP_
 #define COMMON__CONTROL_COMMAND_FILTER_HPP_
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_vehicle_cmd_gate/msg/is_filter_activated.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_control_msgs/msg/control.hpp>
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -47,6 +49,7 @@ class VehicleCmdFilter
 {
 public:
   VehicleCmdFilter();
+  void setVehicleModel(std::shared_ptr<const vehicle_kinematics::VehicleModel> model);
   ~VehicleCmdFilter() = default;
 
   void setCurrentSpeed(double v) { current_speed_ = v; }
@@ -63,6 +66,8 @@ public:
   void limitLongitudinalWithAcc(const double dt, Control & input) const;
   void limitLongitudinalWithJerk(const double dt, Control & input) const;
   void limitLateralWithLatAcc(const double dt, Control & input) const;
+  void limitLateralWithLatAcc(
+    const vehicle_kinematics::VehicleModel & model, const double dt, Control & input) const;
   void limitLateralWithLatJerk(const double dt, Control & input) const;
   void limitActualSteerDiff(const double current_steer_angle, Control & input) const;
   void limitLateralSteer(Control & input) const;
@@ -74,6 +79,7 @@ public:
     const Control & c1, const Control & c2, const double tol = 1.0e-3);
 
 private:
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   VehicleCmdFilterParam param_;
   Control prev_cmd_;
   double current_speed_ = 0.0;
@@ -85,6 +91,10 @@ private:
   double calcLatAcc(const Control & cmd) const;
   double calcLatAcc(const Control & cmd, const double v) const;
   double calcSteerFromLatacc(const double v, const double latacc) const;
+  double calcSteerFromLatacc(
+    const vehicle_kinematics::VehicleModel & model, double v, double latacc) const;
+  double calcLatAcc(
+    const vehicle_kinematics::VehicleModel & model, const Control & cmd, double v) const;
   static double limitDiff(const double curr, const double prev, const double diff_lim);
 
   double interpolateFromSpeed(const LimitArray & limits) const;
