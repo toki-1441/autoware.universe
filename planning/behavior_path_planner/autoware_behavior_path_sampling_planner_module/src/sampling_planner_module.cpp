@@ -16,6 +16,7 @@
 
 #include <autoware/lanelet2_utils/geometry.hpp>
 #include <autoware/lanelet2_utils/nn_search.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 
 #include <algorithm>
 #include <iostream>
@@ -50,7 +51,8 @@ SamplingPlannerModule::SamplingPlannerModule(
 : SceneModuleInterface{
     name, node, rtc_interface_ptr_map, objects_of_interest_marker_interface_ptr_map,
     planning_factor_interface},  // NOLINT
-  vehicle_info_{autoware::vehicle_info_utils::VehicleInfoUtils(node).getVehicleInfo()}
+  vehicle_info_{autoware::vehicle_info_utils::VehicleInfoUtils(node).getVehicleInfo()},
+  vehicle_model_for_footprints_{vehicle_kinematics::create_vehicle_model(node)}
 {
   internal_params_ = std::make_shared<SamplingPlannerInternalParameters>();
   updateModuleParams(parameters);

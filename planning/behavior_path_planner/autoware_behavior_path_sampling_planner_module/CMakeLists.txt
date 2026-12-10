@@ -10,4 +10,9 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/manager.cpp
 )
 
+if(BUILD_TESTING)
+  ament_auto_add_gtest(test_footprint_model test/test_footprint_model.cpp)
+  target_link_libraries(test_footprint_model ${PROJECT_NAME})
+endif()
+
 ament_auto_package(INSTALL_TO_SHARE config)

@@ -41,6 +41,8 @@
 #include "autoware_vehicle_info_utils/vehicle_info_utils.hpp"
 #include "rclcpp/rclcpp.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
+
 #include "autoware_internal_planning_msgs/msg/path_with_lane_id.hpp"
 #include "tier4_planning_msgs/msg/lateral_offset.hpp"
 
@@ -112,7 +114,8 @@ public:
     internal_params_->constraints.soft.length_weight = user_params_->length_weight;
     internal_params_->constraints.soft.curvature_weight = user_params_->curvature_weight;
     internal_params_->constraints.soft.weights = user_params_->weights;
-    internal_params_->constraints.ego_footprint = vehicle_info_.createFootprint(0.25);
+    internal_params_->constraints.ego_footprints =
+      vehicle_model_for_footprints_->footprints(vehicle_kinematics::State{}, {0.25, 0.25});
     internal_params_->constraints.ego_width = vehicle_info_.vehicle_width_m;
     internal_params_->constraints.ego_length = vehicle_info_.vehicle_length_m;
     // Sampling
@@ -266,6 +269,7 @@ private:
   // std::shared_ptr<SamplingPlannerParameters> params_;
   std::shared_ptr<SamplingPlannerInternalParameters> internal_params_;
   autoware::vehicle_info_utils::VehicleInfo vehicle_info_{};
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_for_footprints_;
   std::optional<autoware::frenet_planner::Path> prev_sampling_path_ = std::nullopt;
   // move to utils
 
