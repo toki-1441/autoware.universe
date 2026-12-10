@@ -22,6 +22,7 @@
 #include "autoware_vehicle_info_utils/vehicle_info_utils.hpp"
 #include "rclcpp/rclcpp.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_sampler_common/structures.hpp>
 #include <autoware_utils/ros/polling_subscriber.hpp>
 
@@ -41,6 +42,7 @@ public:
 protected:  // for the static_centerline_generator package
   // argument variables
   autoware::vehicle_info_utils::VehicleInfo vehicle_info_{};
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   mutable DebugData debug_data_{};
   mutable std::shared_ptr<TimeKeeper> time_keeper_ptr_{nullptr};
 

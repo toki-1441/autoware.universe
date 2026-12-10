@@ -25,6 +25,8 @@
 #include "autoware_sampler_common/constraints/soft_constraint.hpp"
 #include "rclcpp/time.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
+
 #include <boost/geometry/algorithms/distance.hpp>
 
 #include <algorithm>
@@ -64,6 +66,7 @@ bool hasZeroVelocity(const TrajectoryPoint & traj_point)
 PathSampler::PathSampler(const rclcpp::NodeOptions & node_options)
 : Node("path_sampler", node_options),
   vehicle_info_(autoware::vehicle_info_utils::VehicleInfoUtils(*this).getVehicleInfo()),
+  vehicle_model_(vehicle_kinematics::create_vehicle_model(*this)),
   time_keeper_ptr_(std::make_shared<TimeKeeper>())
 {
   // interface publisher
@@ -124,7 +127,7 @@ PathSampler::PathSampler(const rclcpp::NodeOptions & node_options)
       declare_parameter<bool>("preprocessing.force_zero_initial_heading");
     params_.preprocessing.smooth_reference =
       declare_parameter<bool>("preprocessing.smooth_reference_trajectory");
-    params_.constraints.ego_footprint = vehicle_info_.createFootprint();
+    params_.constraints.ego_footprints = vehicle_model_->footprints(vehicle_kinematics::State{});
     params_.constraints.ego_width = vehicle_info_.vehicle_width_m;
     params_.constraints.ego_length = vehicle_info_.vehicle_length_m;
 
