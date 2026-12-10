@@ -50,8 +50,7 @@ double to_speed(const TrajectoryPoint & point)
  */
 double to_steering_angle(
   const TrajectoryPoint & prev_point, const TrajectoryPoint & curr_point,
-  const TrajectoryPoint & next_point,
-  const autoware::vehicle_kinematics::AckermannParams & kinematics_params)
+  const TrajectoryPoint & next_point, const vehicle_kinematics::VehicleModel & model)
 {
   const auto & prev_p = prev_point.pose.position;
   const auto & curr_p = curr_point.pose.position;
@@ -59,27 +58,35 @@ double to_steering_angle(
 
   try {
     const double curvature = autoware_utils_geometry::calc_curvature(prev_p, curr_p, next_p);
-    return autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, curvature);
+    return model.steer_angle_from_curvature(curvature);
   } catch (...) {
     return 0.0;  // throw exception if three points are too close
   }
+}
+
+[[maybe_unused]] double to_steering_angle(
+  const TrajectoryPoint & prev_point, const TrajectoryPoint & curr_point,
+  const TrajectoryPoint & next_point, const vehicle_kinematics::AckermannParams & params)
+{
+  const vehicle_kinematics::AckermannModel model{params};
+  return to_steering_angle(prev_point, curr_point, next_point, model);
 }
 
 /**
  * @brief Convert TrajectoryPoints to a vector of steering angles (rad), with optional smoothing.
  */
 std::vector<std::optional<double>> to_steering_angles(
-  const TrajectoryPoints & traj_points, const VehicleInfo & vehicle_info, int smoothing_window_size)
+  const TrajectoryPoints & traj_points, const vehicle_kinematics::VehicleModel & model,
+  int smoothing_window_size)
 {
   std::vector<std::optional<double>> steering_angles(traj_points.size(), std::nullopt);
   if (traj_points.size() < 3) {
     return steering_angles;
   }
 
-  const auto kinematics_params = autoware::vehicle_kinematics::from_vehicle_info(vehicle_info);
   for (size_t i = 1; i + 1 < traj_points.size(); ++i) {
     steering_angles[i] =
-      to_steering_angle(traj_points[i - 1], traj_points[i], traj_points[i + 1], kinematics_params);
+      to_steering_angle(traj_points[i - 1], traj_points[i], traj_points[i + 1], model);
   }
 
   if (smoothing_window_size < 1) {
@@ -106,6 +113,14 @@ std::vector<std::optional<double>> to_steering_angles(
   }
   return smoothed_angles;
 }
+[[maybe_unused]] std::vector<std::optional<double>> to_steering_angles(
+  const TrajectoryPoints & traj_points, const VehicleInfo & vehicle_info, int smoothing_window_size)
+{
+  const vehicle_kinematics::AckermannModel model{
+    vehicle_kinematics::from_vehicle_info(vehicle_info)};
+  return to_steering_angles(traj_points, model, smoothing_window_size);
+}
+
 }  // namespace
 
 VehicleConstraintFilter::VehicleConstraintFilter() : ValidatorInterface("vehicle_constraint_filter")
@@ -183,8 +198,11 @@ MetricReport VehicleConstraintFilter::check_deceleration(const TrajectoryPoints 
 MetricReport VehicleConstraintFilter::check_steering_angle(
   const TrajectoryPoints & traj_points) const
 {
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::from_vehicle_info(*vehicle_info_ptr_)};
+  const auto & model = vehicle_model_ ? *vehicle_model_ : fallback;
   const auto [max_observed, is_ok] =
-    is_steering_angle_ok(traj_points, *vehicle_info_ptr_, params_.max_steering_angle);
+    is_steering_angle_ok(traj_points, model, params_.max_steering_angle);
 
   RiskLevel risk_level;
   risk_level.level = is_ok ? RiskLevel::SAFE : RiskLevel::HIGH_CAUTION;
@@ -199,8 +217,11 @@ MetricReport VehicleConstraintFilter::check_steering_angle(
 MetricReport VehicleConstraintFilter::check_steering_rate(
   const TrajectoryPoints & traj_points) const
 {
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::from_vehicle_info(*vehicle_info_ptr_)};
+  const auto & model = vehicle_model_ ? *vehicle_model_ : fallback;
   const auto [max_observed, is_ok] =
-    is_steering_rate_ok(traj_points, *vehicle_info_ptr_, params_.max_steering_rate);
+    is_steering_rate_ok(traj_points, model, params_.max_steering_rate);
 
   RiskLevel risk_level;
   risk_level.level = is_ok ? RiskLevel::SAFE : RiskLevel::HIGH_CAUTION;
@@ -261,10 +282,19 @@ std::pair<double, bool> is_deceleration_ok(
 std::pair<double, bool> is_steering_angle_ok(
   const TrajectoryPoints & traj_points, const VehicleInfo & vehicle_info, double max_steering_angle)
 {
+  const vehicle_kinematics::AckermannModel model{
+    vehicle_kinematics::from_vehicle_info(vehicle_info)};
+  return is_steering_angle_ok(traj_points, model, max_steering_angle);
+}
+
+std::pair<double, bool> is_steering_angle_ok(
+  const TrajectoryPoints & traj_points, const vehicle_kinematics::VehicleModel & model,
+  double max_steering_angle)
+{
   double max_observed = 0.0;
   bool is_ok = true;
   constexpr int smoothing_window_size = 5;
-  const auto steering_angles = to_steering_angles(traj_points, vehicle_info, smoothing_window_size);
+  const auto steering_angles = to_steering_angles(traj_points, model, smoothing_window_size);
   for (size_t i = 1; i + 1 < traj_points.size(); ++i) {
     if (!steering_angles[i].has_value()) {
       continue;
@@ -280,10 +310,19 @@ std::pair<double, bool> is_steering_angle_ok(
 std::pair<double, bool> is_steering_rate_ok(
   const TrajectoryPoints & traj_points, const VehicleInfo & vehicle_info, double max_steering_rate)
 {
+  const vehicle_kinematics::AckermannModel model{
+    vehicle_kinematics::from_vehicle_info(vehicle_info)};
+  return is_steering_rate_ok(traj_points, model, max_steering_rate);
+}
+
+std::pair<double, bool> is_steering_rate_ok(
+  const TrajectoryPoints & traj_points, const vehicle_kinematics::VehicleModel & model,
+  double max_steering_rate)
+{
   double max_observed = 0.0;
   bool is_ok = true;
   constexpr int smoothing_window_size = 5;
-  const auto steering_angles = to_steering_angles(traj_points, vehicle_info, smoothing_window_size);
+  const auto steering_angles = to_steering_angles(traj_points, model, smoothing_window_size);
   for (size_t i = 2; i + 1 < traj_points.size(); ++i) {
     if (!steering_angles[i].has_value() || !steering_angles[i - 1].has_value()) {
       continue;

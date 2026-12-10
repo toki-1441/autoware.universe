@@ -17,6 +17,8 @@
 
 #include "autoware/trajectory_validator/validator_interface.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
+
 #include <array>
 #include <string>
 #include <utility>
@@ -101,6 +103,9 @@ std::pair<double, bool> is_deceleration_ok(
 std::pair<double, bool> is_steering_angle_ok(
   const TrajectoryPoints & traj_points, const VehicleInfo & vehicle_info,
   double max_steering_angle);
+std::pair<double, bool> is_steering_angle_ok(
+  const TrajectoryPoints & traj_points, const vehicle_kinematics::VehicleModel & model,
+  double max_steering_angle);
 
 /**
  * @brief Check if the trajectory respects the maximum steering rate constraint.
@@ -112,5 +117,8 @@ std::pair<double, bool> is_steering_angle_ok(
  */
 std::pair<double, bool> is_steering_rate_ok(
   const TrajectoryPoints & traj_points, const VehicleInfo & vehicle_info, double max_steering_rate);
+std::pair<double, bool> is_steering_rate_ok(
+  const TrajectoryPoints & traj_points, const vehicle_kinematics::VehicleModel & model,
+  double max_steering_rate);
 }  // namespace autoware::trajectory_validator::plugin::safety
 #endif  // AUTOWARE__TRAJECTORY_VALIDATOR__FILTERS__SAFETY__VEHICLE_CONSTRAINT_FILTER_HPP_

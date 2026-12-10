@@ -93,6 +93,7 @@ public:
     const CandidateTrajectories & input_trajectories, const ValidatorContext & context);
 
 private:
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   /** @brief Creates the debug publisher. */
   void publishers();
 

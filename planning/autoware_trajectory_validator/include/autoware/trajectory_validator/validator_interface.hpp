@@ -17,6 +17,7 @@
 
 #include "autoware/trajectory_validator/detail/validator_context.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_trajectory_validator/autoware_trajectory_validator_param.hpp>
 #include <autoware_trajectory_validator/msg/metric_report.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
@@ -95,6 +96,11 @@ public:
    * @brief Sets whether this plugin runs in shadow mode (results logged but not enforced).
    * @param is_shadow_mode True to enable shadow mode.
    */
+  void set_vehicle_model(std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+  {
+    vehicle_model_ = std::move(model);
+  }
+
   void set_shadow_mode(const bool is_shadow_mode) { is_shadow_mode_ = is_shadow_mode; }
 
   /**
@@ -136,6 +142,7 @@ protected:
   bool is_shadow_mode_{false};
   std::string category_;
   std::shared_ptr<VehicleInfo> vehicle_info_ptr_;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
   visualization_msgs::msg::MarkerArray debug_markers_;
 };
 }  // namespace autoware::trajectory_validator::plugin

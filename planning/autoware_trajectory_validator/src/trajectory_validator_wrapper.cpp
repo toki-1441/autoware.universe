@@ -17,6 +17,7 @@
 #include "autoware/trajectory_validator/detail/trajectory_validator.hpp"
 
 #include <autoware/lanelet2_utils/conversion.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils_system/stop_watch.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
 #include <autoware_utils_visualization/marker_helper.hpp>
@@ -54,6 +55,7 @@ TrajectoryValidatorWrapper::TrajectoryValidatorWrapper(
     throw std::runtime_error("TimeKeeper is required for TrajectoryValidatorWrapper");
   }
 
+  vehicle_model_ = vehicle_kinematics::create_vehicle_model(node);
   validator_params_ = validator_params_listener_.get_params();
   const auto filters = validator_params_.filter_names;
   for (const auto & filter : filters) {
@@ -105,6 +107,7 @@ void TrajectoryValidatorWrapper::load_metric(const std::string & name, const boo
     }
 
     plugin->set_vehicle_info(vehicle_info_);
+    plugin->set_vehicle_model(vehicle_model_);
     plugin->set_shadow_mode(is_shadow_mode);
     plugin->update_parameters(validator_params_);
 
