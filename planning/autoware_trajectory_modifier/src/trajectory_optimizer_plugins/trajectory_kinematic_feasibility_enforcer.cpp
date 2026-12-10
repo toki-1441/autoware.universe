@@ -17,7 +17,7 @@
 #include "autoware/trajectory_modifier/utils.hpp"
 
 #include <Eigen/Core>
-#include <autoware/vehicle_kinematics/ackermann.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/ros/parameter.hpp>
 #include <autoware_utils/ros/update_param.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
@@ -52,12 +52,21 @@ ProcessingResult TrajectoryKinematicFeasibilityEnforcer::process(
   // Apply kinematic feasibility constraints
   // This adjusts positions and headings while preserving segment distances
   // Velocities and time stamps remain unchanged to preserve dt structure for QP smoother
-  enforce_ackermann_yaw_rate_constraints(traj_points, ego_odometry);
+  enforce_ackermann_yaw_rate_constraints(traj_points, ego_odometry, *vehicle_model_);
   return ProcessingResult::Modified;
 }
 
 void TrajectoryKinematicFeasibilityEnforcer::enforce_ackermann_yaw_rate_constraints(
   TrajectoryPoints & traj_points, const Odometry & ego_odometry) const
+{
+  const vehicle_kinematics::AckermannModel model{
+    vehicle_kinematics::AckermannParams{vehicle_info_.wheel_base_m}};
+  enforce_ackermann_yaw_rate_constraints(traj_points, ego_odometry, model);
+}
+
+void TrajectoryKinematicFeasibilityEnforcer::enforce_ackermann_yaw_rate_constraints(
+  TrajectoryPoints & traj_points, const Odometry & ego_odometry,
+  const vehicle_kinematics::VehicleModel & model) const
 {
   if (traj_points.size() < 2) {
     return;
@@ -89,9 +98,7 @@ void TrajectoryKinematicFeasibilityEnforcer::enforce_ackermann_yaw_rate_constrai
 
   // Maximum curvature from Ackermann constraint
   // κ_max = tan(δ_max) / L
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
-  const double kappa_max =
-    autoware::vehicle_kinematics::curvature_from_steer_angle(kinematics_params, max_steer_rad);
+  const double kappa_max = model.curvature_from_steer_angle(max_steer_rad);
 
   // Pre-compute all segment distances from ORIGINAL trajectory before modifying any positions
   // This preserves arc lengths throughout the forward propagation
@@ -180,6 +187,9 @@ void TrajectoryKinematicFeasibilityEnforcer::on_initialize(const TrajectoryModif
   vehicle_info_ = with_node([](auto * node) {
     return autoware::vehicle_info_utils::VehicleInfoUtils(*node).getVehicleInfo();
   });
+
+  vehicle_model_ =
+    with_node([](auto * node) { return vehicle_kinematics::create_vehicle_model(*node); });
 
   enabled_ = params.use_kinematic_feasibility_enforcer;
   feasibility_params_ = params.trajectory_kinematic_feasibility;

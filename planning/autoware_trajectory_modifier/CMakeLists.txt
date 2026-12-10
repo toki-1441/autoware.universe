@@ -91,6 +91,9 @@ target_link_libraries(autoware_trajectory_modifier_plugins
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model autoware_trajectory_optimizer_plugins)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
 

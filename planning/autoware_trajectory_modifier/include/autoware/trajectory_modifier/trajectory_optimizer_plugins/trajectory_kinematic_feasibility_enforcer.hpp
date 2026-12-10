@@ -20,6 +20,7 @@
 #include "autoware/trajectory_modifier/trajectory_modifier_plugin_base.hpp"
 
 #include <autoware/vehicle_info_utils/vehicle_info_utils.hpp>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <autoware_utils/system/time_keeper.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -28,6 +29,7 @@
 #include <geometry_msgs/msg/pose.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 
+#include <memory>
 #include <vector>
 
 namespace autoware::trajectory_modifier::plugin
@@ -69,6 +71,11 @@ protected:
   void on_initialize(const TrajectoryModifierParams & params) override;
 
 private:
+  friend struct KinematicFeasibilityTestAccess;
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model_;
+  void enforce_ackermann_yaw_rate_constraints(
+    TrajectoryPoints & traj_points, const Odometry & ego_odometry,
+    const vehicle_kinematics::VehicleModel & model) const;
   trajectory_modifier_params::Params::TrajectoryKinematicFeasibility feasibility_params_;
   autoware::vehicle_info_utils::VehicleInfo vehicle_info_;
 
