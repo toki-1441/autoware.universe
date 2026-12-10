@@ -45,12 +45,22 @@ segment_t forwardSimulatedSegment(
 multi_linestring_t bicycleProjectionLines(
   const geometry_msgs::msg::Point & origin, const ProjectionParameters & params)
 {
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::AckermannParams{params.wheel_base}};
+  return bicycleProjectionLines(
+    origin, params, params.vehicle_model ? *params.vehicle_model : fallback);
+}
+
+multi_linestring_t bicycleProjectionLines(
+  const geometry_msgs::msg::Point & origin, const ProjectionParameters & params,
+  const vehicle_kinematics::VehicleModel & model)
+{
   multi_linestring_t lines;
   if (params.steering_angle_offset == 0.0)
-    lines.push_back(bicycleProjectionLine(origin, params, params.steering_angle));
+    lines.push_back(bicycleProjectionLine(origin, params, params.steering_angle, model));
   else
     for (const auto offset : {params.steering_angle_offset, 0.0, -params.steering_angle_offset})
-      lines.push_back(bicycleProjectionLine(origin, params, params.steering_angle + offset));
+      lines.push_back(bicycleProjectionLine(origin, params, params.steering_angle + offset, model));
   return lines;
 }
 
@@ -58,16 +68,24 @@ linestring_t bicycleProjectionLine(
   const geometry_msgs::msg::Point & origin, const ProjectionParameters & params,
   const double steering_angle)
 {
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::AckermannParams{params.wheel_base}};
+  return bicycleProjectionLine(
+    origin, params, steering_angle, params.vehicle_model ? *params.vehicle_model : fallback);
+}
+
+linestring_t bicycleProjectionLine(
+  const geometry_msgs::msg::Point & origin, const ProjectionParameters & params,
+  const double steering_angle, const vehicle_kinematics::VehicleModel & model)
+{
   linestring_t line;
   line.reserve(params.points_per_projection);
   line.emplace_back(origin.x, origin.y);
   const auto dt = params.duration / (params.points_per_projection - 1);
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{params.wheel_base};
   const autoware::vehicle_kinematics::State initial{{origin.x, origin.y, params.heading}, {}};
   for (auto i = 1; i < params.points_per_projection; ++i) {
     const auto t = i * dt;
-    const auto predicted = autoware::vehicle_kinematics::step(
-      kinematics_params, initial, params.velocity, steering_angle, t);
+    const auto predicted = model.step(initial, params.velocity, steering_angle, t);
     // The extra length follows the heading reached at the end of the arc.
     line.emplace_back(
       predicted.pose.x + params.extra_length * std::cos(predicted.pose.yaw),

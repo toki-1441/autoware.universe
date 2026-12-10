@@ -22,6 +22,7 @@
 
 #include <autoware/motion_utils/marker/virtual_wall_marker_creator.hpp>
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/ros/update_param.hpp>
 #include <autoware_utils/system/stop_watch.hpp>
@@ -64,6 +65,7 @@ void ObstacleVelocityLimiterModule::init(rclcpp::Node & node, const std::string 
   distance_buffer_ = node.declare_parameter<double>("distance_buffer");
 
   projection_params_.wheel_base = vehicle_info.wheel_base_m;
+  projection_params_.vehicle_model = vehicle_kinematics::create_vehicle_model(node);
   projection_params_.extra_length = vehicle_front_offset_ + distance_buffer_;
 }
 
@@ -154,7 +156,7 @@ VelocityPlanningResult ObstacleVelocityLimiterModule::plan(
   auto original_traj_points = smoothed_trajectory_points;
   if (preprocessing_params_.calculate_steering_angles)
     obstacle_velocity_limiter::calculateSteeringAngles(
-      original_traj_points, projection_params_.wheel_base);
+      original_traj_points, *projection_params_.vehicle_model);
   velocity_params_.current_ego_velocity = planner_data->current_odometry.twist.twist.linear.x;
   const auto start_idx = obstacle_velocity_limiter::calculateStartIndex(
     original_traj_points, *ego_idx, preprocessing_params_.start_distance);

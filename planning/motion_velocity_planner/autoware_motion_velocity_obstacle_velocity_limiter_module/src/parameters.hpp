@@ -17,11 +17,13 @@
 
 #include "types.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <rclcpp/logger.hpp>
 #include <rclcpp/node.hpp>
 #include <tf2/utils.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -127,6 +129,7 @@ struct ProjectionParameters
   // parameters specific to the bicycle model
   int64_t points_per_projection = 5;
   double wheel_base{};
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> vehicle_model;
   double steering_angle{};
   double steering_angle_offset{};
 

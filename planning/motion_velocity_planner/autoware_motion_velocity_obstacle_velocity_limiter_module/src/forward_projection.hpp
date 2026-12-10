@@ -37,6 +37,9 @@ segment_t forwardSimulatedSegment(
 /// @return lines from the origin to its positions after forward projection, ordered left to right
 multi_linestring_t bicycleProjectionLines(
   const geometry_msgs::msg::Point & origin, const ProjectionParameters & params);
+multi_linestring_t bicycleProjectionLines(
+  const geometry_msgs::msg::Point & origin, const ProjectionParameters & params,
+  const vehicle_kinematics::VehicleModel & model);
 
 /// @brief generate projection line using the bicycle model
 /// @param [in] origin origin of the projection
@@ -46,6 +49,9 @@ multi_linestring_t bicycleProjectionLines(
 linestring_t bicycleProjectionLine(
   const geometry_msgs::msg::Point & origin, const ProjectionParameters & params,
   const double steering_angle);
+linestring_t bicycleProjectionLine(
+  const geometry_msgs::msg::Point & origin, const ProjectionParameters & params,
+  const double steering_angle, const vehicle_kinematics::VehicleModel & model);
 
 /// @brief generate a footprint from a segment and a lateral offset
 /// @param [in] segment segment from which to create the footprint

@@ -72,7 +72,13 @@ TrajectoryPoints downsampleTrajectory(
 
 void calculateSteeringAngles(TrajectoryPoints & trajectory, const double wheel_base)
 {
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheel_base};
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheel_base}};
+  calculateSteeringAngles(trajectory, model);
+}
+
+void calculateSteeringAngles(
+  TrajectoryPoints & trajectory, const vehicle_kinematics::VehicleModel & model)
+{
   constexpr auto min_segment_length = 1e-3;  // [m]
   auto prev_point = trajectory.front();
   auto prev_heading = tf2::getYaw(prev_point.pose.orientation);
@@ -91,8 +97,8 @@ void calculateSteeringAngles(TrajectoryPoints & trajectory, const double wheel_b
     const auto d_heading = autoware_utils::normalize_radian(heading - prev_heading);
     prev_heading = heading;
     // steering = atan(wheel_base * curvature) with curvature = d_heading / ds
-    point.front_wheel_angle_rad = static_cast<float>(
-      autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, d_heading / ds));
+    point.front_wheel_angle_rad =
+      static_cast<float>(model.steer_angle_from_curvature(d_heading / ds));
   }
 }
 

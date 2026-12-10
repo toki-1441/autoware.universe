@@ -17,6 +17,8 @@
 
 #include "types.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
+
 namespace autoware::motion_velocity_planner::obstacle_velocity_limiter
 {
 /// @brief calculate trajectory index that is ahead of the given index by the given distance
@@ -52,6 +54,8 @@ TrajectoryPoints downsampleTrajectory(
 /// @param[inout] trajectory input trajectory
 /// @param[in] wheel_base wheel base of the vehicle
 void calculateSteeringAngles(TrajectoryPoints & trajectory, const double wheel_base);
+void calculateSteeringAngles(
+  TrajectoryPoints & trajectory, const vehicle_kinematics::VehicleModel & model);
 
 /// @brief insert a point in the trajectory and fill its velocity and acceleration data
 /// @param[inout] trajectory input trajectory
