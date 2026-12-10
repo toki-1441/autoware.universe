@@ -18,6 +18,8 @@
 #include "autoware_utils/system/stop_watch.hpp"
 #include "autoware_vehicle_info_utils/vehicle_info_utils.hpp"
 
+#include <autoware/vehicle_info_utils/vehicle_model.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -165,6 +167,7 @@ MpcLateralControllerNode::MpcLateralControllerNode(
   diag_updater_(diag_updater)
 {
   m_controller = std::make_unique<MpcLateralController>(createConfig(node), writer_);
+  m_controller->setKinematicsModel(vehicle_kinematics::create_vehicle_model(node));
 
   m_pub_predicted_traj_frenet =
     node.create_publisher<Trajectory>("~/debug/predicted_trajectory_in_frenet_coordinate", 1);

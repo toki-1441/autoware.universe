@@ -24,6 +24,7 @@
 #include "autoware/trajectory_follower_base/control_horizon.hpp"
 #include "rclcpp/rclcpp.hpp"
 
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <tl/expected.hpp>
 
 #include "autoware_control_msgs/msg/lateral.hpp"
@@ -243,6 +244,7 @@ struct MpcResult
 class MPC
 {
 private:
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> kinematics_model_;
   const LogWriter * m_writer{&no_log};  // Where the control writes its log.
 
   // Vehicle model used for MPC.
@@ -438,6 +440,10 @@ private:
     const MPCTrajectory & reference_trajectory, const MPCData & mpc_data,
     const MPCMatrix & mpc_matrix, const Lateral & ctrl_cmd, const VectorXd & Uex,
     const Odometry & current_kinematics) const;
+  Float32MultiArrayStamped generateDiagData(
+    const vehicle_kinematics::VehicleModel & model, const MPCTrajectory & reference_trajectory,
+    const MPCData & mpc_data, const MPCMatrix & mpc_matrix, const Lateral & ctrl_cmd,
+    const VectorXd & Uex, const Odometry & current_kinematics) const;
 
   /**
    * @brief Build the ego-nearest tracking info debug message.
@@ -522,6 +528,11 @@ public:
    * @brief Set the vehicle model for this MPC.
    * @param vehicle_model_ptr Pointer to the vehicle model.
    */
+  void setKinematicsModel(std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+  {
+    kinematics_model_ = std::move(model);
+  }
+
   inline void setVehicleModel(std::shared_ptr<VehicleModelInterface> vehicle_model_ptr)
   {
     m_vehicle_model_ptr = vehicle_model_ptr;

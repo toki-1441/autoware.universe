@@ -115,6 +115,12 @@ void MpcLateralController::setMpcParam(const MPCParam & param)
   }
 }
 
+void MpcLateralController::setKinematicsModel(
+  std::shared_ptr<const vehicle_kinematics::VehicleModel> model)
+{
+  m_mpc->setKinematicsModel(std::move(model));
+}
+
 MpcLateralController::~MpcLateralController()
 {
 }

@@ -124,6 +124,7 @@ public:
   /// object.
   MpcLateralController(const MpcLateralControllerConfig & config, const LogWriter & writer);
   ~MpcLateralController() override;
+  void setKinematicsModel(std::shared_ptr<const vehicle_kinematics::VehicleModel> model);
 
   /// The parameters of the optimisation, which the node layer lets a caller change while
   /// the controller runs.

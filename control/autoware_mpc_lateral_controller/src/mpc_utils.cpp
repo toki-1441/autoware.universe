@@ -463,10 +463,12 @@ MPCTrajectory convertToMPCTrajectory(const Trajectory & input, const bool use_te
   return output;
 }
 
-Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double wheelbase)
+namespace
+{
+Trajectory convertToAutowareTrajectoryImpl(
+  const MPCTrajectory & input, const vehicle_kinematics::VehicleModel * model)
 {
   Trajectory output;
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{wheelbase};
   TrajectoryPoint p;
   for (size_t i = 0; i < input.size(); ++i) {
     p.pose.position.x = input.x.at(i);
@@ -477,10 +479,9 @@ Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double
       static_cast<decltype(p.longitudinal_velocity_mps)>(input.vx.at(i));
     p.time_from_start =
       rclcpp::Duration::from_seconds(input.relative_time.at(i) - input.relative_time.front());
-    if (wheelbase != 0.0) {
+    if (model) {
       p.front_wheel_angle_rad =
-        static_cast<float>(autoware::vehicle_kinematics::steer_angle_from_curvature(
-          kinematics_params, input.smooth_k.at(i)));
+        static_cast<float>(model->steer_angle_from_curvature(input.smooth_k.at(i)));
     }
     output.points.push_back(p);
     if (output.points.size() == output.points.max_size()) {
@@ -488,6 +489,22 @@ Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double
     }
   }
   return output;
+}
+}  // namespace
+
+Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double wheelbase)
+{
+  if (wheelbase == 0.0) {
+    return convertToAutowareTrajectoryImpl(input, nullptr);
+  }
+  const vehicle_kinematics::AckermannModel model{vehicle_kinematics::AckermannParams{wheelbase}};
+  return convertToAutowareTrajectory(input, model);
+}
+
+Trajectory convertToAutowareTrajectory(
+  const MPCTrajectory & input, const vehicle_kinematics::VehicleModel & model)
+{
+  return convertToAutowareTrajectoryImpl(input, &model);
 }
 
 bool calcMPCTrajectoryTime(MPCTrajectory & traj)

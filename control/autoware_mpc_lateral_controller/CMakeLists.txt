@@ -26,6 +26,9 @@ ament_auto_add_library(${MPC_LAT_CON_LIB} SHARED
 target_link_libraries(${MPC_LAT_CON_LIB} fmt::fmt)
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_vehicle_model test/test_vehicle_model.cpp)
+  target_link_libraries(test_vehicle_model ${MPC_LAT_CON_LIB})
   set(TEST_LAT_SOURCES
     test/test_mpc.cpp
     test/test_mpc_lateral_controller.cpp

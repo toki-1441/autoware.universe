@@ -20,6 +20,7 @@
 #include "rclcpp/rclcpp.hpp"
 
 #include <Eigen/Core>
+#include <autoware/vehicle_kinematics/vehicle_model.hpp>
 #include <tf2/utils.hpp>
 
 #include "autoware_planning_msgs/msg/trajectory.hpp"
@@ -84,6 +85,8 @@ MPCTrajectory convertToMPCTrajectory(
  * @return output converted Trajectory msg
  */
 Trajectory convertToAutowareTrajectory(const MPCTrajectory & input, const double wheelbase = 0.0);
+Trajectory convertToAutowareTrajectory(
+  const MPCTrajectory & input, const vehicle_kinematics::VehicleModel & model);
 
 /**
  * @brief calculate the arc length at each point of the given trajectory

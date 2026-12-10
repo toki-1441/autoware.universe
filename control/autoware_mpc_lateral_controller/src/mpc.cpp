@@ -310,22 +310,31 @@ Float32MultiArrayStamped MPC::generateDiagData(
   const MPCMatrix & mpc_matrix, const Lateral & ctrl_cmd, const VectorXd & Uex,
   const Odometry & current_kinematics) const
 {
+  const vehicle_kinematics::AckermannModel fallback{
+    vehicle_kinematics::AckermannParams{m_vehicle_model_ptr->getWheelbase()}};
+  return generateDiagData(
+    kinematics_model_ ? *kinematics_model_ : fallback, reference_trajectory, mpc_data, mpc_matrix,
+    ctrl_cmd, Uex, current_kinematics);
+}
+
+Float32MultiArrayStamped MPC::generateDiagData(
+  const vehicle_kinematics::VehicleModel & model, const MPCTrajectory & reference_trajectory,
+  const MPCData & mpc_data, const MPCMatrix & mpc_matrix, const Lateral & ctrl_cmd,
+  const VectorXd & Uex, const Odometry & current_kinematics) const
+{
   Float32MultiArrayStamped diagnostic;
 
   // prepare diagnostic message
   const double nearest_k = reference_trajectory.k.at(mpc_data.nearest_idx);
   const double nearest_smooth_k = reference_trajectory.smooth_k.at(mpc_data.nearest_idx);
-  const autoware::vehicle_kinematics::AckermannParams kinematics_params{
-    m_vehicle_model_ptr->getWheelbase()};
   const double raw_reference_steering_angle_rad =
-    autoware::vehicle_kinematics::steer_angle_from_curvature(kinematics_params, nearest_smooth_k);
+    model.steer_angle_from_curvature(nearest_smooth_k);
   const double current_velocity = current_kinematics.twist.twist.linear.x;
-  const double wz_predicted = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
-    kinematics_params, current_velocity, mpc_data.predicted_steer);
-  const double wz_measured = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
-    kinematics_params, current_velocity, mpc_data.steer);
-  const double wz_command = autoware::vehicle_kinematics::yaw_rate_from_steer_angle(
-    kinematics_params, current_velocity, ctrl_cmd.steering_tire_angle);
+  const double wz_predicted =
+    model.yaw_rate_from_steer_angle(current_velocity, mpc_data.predicted_steer);
+  const double wz_measured = model.yaw_rate_from_steer_angle(current_velocity, mpc_data.steer);
+  const double wz_command =
+    model.yaw_rate_from_steer_angle(current_velocity, ctrl_cmd.steering_tire_angle);
   const int iteration_num = m_qpsolver_ptr->getTakenIter();
   const double runtime = m_qpsolver_ptr->getRunTime();
   const double objective_value = m_qpsolver_ptr->getObjVal();
@@ -1128,7 +1137,10 @@ Trajectory MPC::calculatePredictedTrajectory(
     MPCUtils::clipTrajectoryByLength(predicted_mpc_trajectory, predicted_length);
 
   const auto predicted_trajectory =
-    MPCUtils::convertToAutowareTrajectory(clipped_trajectory, m_vehicle_model_ptr->getWheelbase());
+    kinematics_model_
+      ? MPCUtils::convertToAutowareTrajectory(clipped_trajectory, *kinematics_model_)
+      : MPCUtils::convertToAutowareTrajectory(
+          clipped_trajectory, m_vehicle_model_ptr->getWheelbase());
 
   return predicted_trajectory;
 }
